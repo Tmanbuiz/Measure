@@ -134,6 +134,7 @@
 "King bed" = "Très grand lit (king)";
 "Kitchen window" = "Fenêtre de la cuisine";
 "Level" = "De niveau";
+"level" = "de niveau";
 "level with the top of the frame" = "au niveau du haut du cadre";
 "LiDAR" = "LiDAR";
 "LiDAR sensor in use" = "Capteur LiDAR utilisé";
@@ -190,6 +191,7 @@
 "Place the box" = "Placer la boîte";
 "Places a point where the dot is." = "Place un point là où se trouve le viseur.";
 "Plan curtains and blinds" = "Planifiez rideaux et stores";
+"plus or minus %@" = "plus ou moins %@";
 "Point at something with more detail or more light." = "Visez quelque chose de plus détaillé ou de mieux éclairé.";
 "Point the dot at a surface and tap + at each end. On iPhone Pro models, the LiDAR sensor makes readings more precise." = "Pointez le viseur vers une surface et touchez + à chaque extrémité. Sur les iPhone Pro, le capteur LiDAR rend les mesures plus précises.";
 "Point the dot at a surface." = "Pointez le viseur vers une surface.";
@@ -266,6 +268,7 @@
 "Storage" = "Rangement";
 "Stove" = "Cuisinière";
 "Straight up and down" = "D'aplomb";
+"straight up and down" = "d'aplomb";
 "Style" = "Style";
 "Table" = "Table";
 "Tap + at each corner." = "Touchez + à chaque coin.";
