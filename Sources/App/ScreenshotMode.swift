@@ -4,6 +4,7 @@ import SwiftUI
 /// `-screenshot <scene>`; the app then shows sample data instead of saved data, and saves nothing.
 /// Camera screens can't run in the simulator, so those screenshots come from a real iPhone.
 enum ScreenshotScene: String, CaseIterable {
+    case home
     case windows
     case curtains
     case listing
@@ -19,8 +20,9 @@ enum ScreenshotScene: String, CaseIterable {
 
     var tab: RootView.Tab {
         switch self {
-        case .windows, .curtains, .listing: return .windows
-        case .rooms: return .rooms
+        case .home: return .home
+        case .windows, .curtains, .listing: return .plan
+        case .rooms: return .plan
         case .saved, .tutorial: return .saved
         }
     }

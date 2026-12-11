@@ -22,6 +22,19 @@ public enum MeasurementKind: String, Codable, CaseIterable {
     }
 }
 
+/// A named local project that groups rooms, windows and individual measurements.
+public struct MeasureProject: Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var name: String
+    public var date: Date
+
+    public init(id: UUID = UUID(), name: String, date: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.date = date
+    }
+}
+
 /// A saved tape-measure reading.
 public struct MeasurementRecord: Codable, Equatable, Identifiable {
     public var id: UUID
@@ -41,11 +54,12 @@ public struct MeasurementRecord: Codable, Equatable, Identifiable {
     /// When the value is the average of repeated readings: how many, and the ± between them.
     public var samples: Int?
     public var spread: Double?
+    public var projectID: UUID?
 
     public init(id: UUID = UUID(), date: Date = Date(), title: String, kind: MeasurementKind, value: Double,
                 horizontal: Double? = nil, vertical: Double? = nil, angleFromLevel: Double? = nil,
                 aboveFloor: Double? = nil, perimeter: Double? = nil, photoFile: String? = nil,
-                samples: Int? = nil, spread: Double? = nil) {
+                samples: Int? = nil, spread: Double? = nil, projectID: UUID? = nil) {
         self.id = id
         self.date = date
         self.title = title
@@ -59,6 +73,7 @@ public struct MeasurementRecord: Codable, Equatable, Identifiable {
         self.photoFile = photoFile
         self.samples = samples
         self.spread = spread
+        self.projectID = projectID
     }
 }
 
@@ -70,13 +85,16 @@ public struct RoomRecord: Codable, Equatable, Identifiable {
     public var plan: FloorPlan
     /// 3D model file name (USDZ) in the app's Rooms folder.
     public var modelFile: String?
+    public var projectID: UUID?
 
-    public init(id: UUID = UUID(), date: Date = Date(), name: String, plan: FloorPlan, modelFile: String? = nil) {
+    public init(id: UUID = UUID(), date: Date = Date(), name: String, plan: FloorPlan, modelFile: String? = nil,
+                projectID: UUID? = nil) {
         self.id = id
         self.date = date
         self.name = name
         self.plan = plan
         self.modelFile = modelFile
+        self.projectID = projectID
     }
 }
 
@@ -87,13 +105,15 @@ public struct SavedWindow: Codable, Equatable, Identifiable {
     public var name: String
     public var measurements: WindowMeasurements
     public var preferences: CurtainPreferences
+    public var projectID: UUID?
 
     public init(id: UUID = UUID(), date: Date = Date(), name: String, measurements: WindowMeasurements,
-                preferences: CurtainPreferences) {
+                preferences: CurtainPreferences, projectID: UUID? = nil) {
         self.id = id
         self.date = date
         self.name = name
         self.measurements = measurements
         self.preferences = preferences
+        self.projectID = projectID
     }
 }

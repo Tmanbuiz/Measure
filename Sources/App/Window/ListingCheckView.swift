@@ -7,8 +7,8 @@ struct ListingCheckView: View {
     let preferences: CurtainPreferences
 
     @State private var pasted = ""
-    @State private var width: Double? = 42
-    @State private var length: Double? = 84
+    @State private var width: Double?
+    @State private var length: Double?
     @State private var panelsPerPack = 2
 
     init(measurements: WindowMeasurements, preferences: CurtainPreferences, initialText: String = "") {
@@ -32,8 +32,17 @@ struct ListingCheckView: View {
                             width = size.panelWidthInches
                             length = size.panelLengthInches
                             panelsPerPack = size.panelsPerPack
+                        } else {
+                            // An invalid or cleared product must never show an old product's result.
+                            width = nil
+                            length = nil
                         }
                     }
+                if !pasted.isEmpty && ListingSize.parse(pasted) == nil {
+                    Label("Could not read the listing sizes. Enter dimensions below.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
                 PasteButton(payloadType: String.self) { strings in
                     let text = strings.first ?? ""
                     DispatchQueue.main.async { pasted = text }
@@ -41,13 +50,13 @@ struct ListingCheckView: View {
             } header: {
                 Text("From the listing")
             } footer: {
-                Text("Or type the numbers below. Sizes in listings are usually per panel, in inches.")
+                Text("Metric and imperial listings are supported. Confirm whether sizes are per panel or per pair; unlabeled numbers are assumed to be inches.")
             }
 
             Section("Size") {
                 inchRow("Panel width", value: $width)
                 inchRow("Panel length", value: $length)
-                Stepper("Panels per pack: \(panelsPerPack)", value: $panelsPerPack, in: 1...6)
+                Stepper("Panels per pack: \(panelsPerPack)", value: $panelsPerPack, in: 1...40)
             }
 
             if let width, width > 0, let length, length > 0 {
@@ -86,6 +95,13 @@ struct ListingCheckView: View {
                     }
                     Text(advice(for: check.length))
                         .font(.callout)
+                }
+            } else {
+                Section {
+                    Label("Paste a product size or enter the panel width and length to see a recommendation.",
+                          systemImage: "ruler")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

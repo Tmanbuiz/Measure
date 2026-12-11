@@ -131,6 +131,41 @@ final class ListingParseTests: XCTestCase {
         XCTAssertEqual(ListingSize.parse("100 x 84 inches")?.panelsPerPack, 2, "Two panels unless the listing says otherwise")
     }
 
+    func testMetricCurtainListingConvertsCentimetres() throws {
+        let listing = try XCTUnwrap(ListingSize.parse("140 cm x 220 cm (2 Panels)"))
+        XCTAssertEqual(listing.panelWidthInches, 140 / 2.54, accuracy: 0.0001)
+        XCTAssertEqual(listing.panelLengthInches, 220 / 2.54, accuracy: 0.0001)
+        XCTAssertEqual(listing.panelsPerPack, 2)
+    }
+
+    func testMillimetresAndDecimalCommas() throws {
+        let listing = try XCTUnwrap(ListingSize.parse("1400 mm × 2200 mm (1 Panel)"))
+        XCTAssertEqual(listing.panelWidthInches, 1400 / 25.4, accuracy: 0.0001)
+        XCTAssertEqual(listing.panelLengthInches, 2200 / 25.4, accuracy: 0.0001)
+        let french = try XCTUnwrap(ListingSize.parse("140,5 cm x 220,5 cm"))
+        XCTAssertEqual(french.panelWidthInches, 140.5 / 2.54, accuracy: 0.0001)
+    }
+
+    func testUnlabelledListingDefaultsToInchesAndRejectsInvalidDimensions() {
+        XCTAssertEqual(ListingSize.parse("42W x 84L (2 Panels)")?.panelWidthInches, 42)
+        XCTAssertNil(ListingSize.parse("0 cm x 0 cm"))
+        XCTAssertNil(ListingSize.parse("5000 mm x 7000 mm"))
+    }
+
+    func testRetailerWordingWithWideAndLongLabels() throws {
+        let listing = try XCTUnwrap(ListingSize.parse("52 inches wide x 90 inches long (2 panels)"))
+        XCTAssertEqual(listing.panelWidthInches, 52, accuracy: 0.0001)
+        XCTAssertEqual(listing.panelLengthInches, 90, accuracy: 0.0001)
+    }
+
+    func testListingOptionsIncludeRecommendedLargePackCount() {
+        let window = WindowMeasurements(frameWidth: 5, frameTopHeight: 2.3)
+        let check = CurtainPlanner.check(ListingSize(panelWidthInches: 42, panelLengthInches: 84),
+                                         window: window, preferences: CurtainPreferences())
+        XCTAssertGreaterThan(check.packsNeeded, 4)
+        XCTAssertTrue(check.packOptions.contains { $0.packs == check.packsNeeded })
+    }
+
     func testNoSize() {
         XCTAssertNil(ListingSize.parse("Blue beige curtains"))
     }

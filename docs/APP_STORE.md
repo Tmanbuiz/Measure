@@ -6,9 +6,9 @@ What to enter in App Store Connect for WianTribe Measure, once TestFlight works 
 
 | Field | Value |
 | --- | --- |
-| Support URL | https://wiantribe.com/measure |
-| Privacy Policy URL | https://wiantribe.com/measure/privacy |
-| Marketing URL (optional) | https://wiantribe.com/measure |
+| Support URL | Proposed: https://wiantribe.com/measure — **verify the page loads before submission** |
+| Privacy Policy URL | Proposed: https://wiantribe.com/measure/privacy — **publish and verify the app-specific privacy notice first** |
+| Marketing URL (optional) | Proposed: https://wiantribe.com/measure — verify before entering in App Store Connect |
 
 ## App Privacy
 
@@ -20,11 +20,15 @@ The app is in English and French (Canada). In App Store Connect, keep **English 
 
 ## Screenshots
 
-Every build publishes 6.9-inch iPhone screenshots (1320 × 2868) in English and French to the **App Store screenshots** release: https://github.com/Tmanbuiz/Measure/releases/tag/screenshots
+Successful builds on main publish 6.9-inch iPhone screenshots (1320 × 2868) in English and French to the **App Store screenshots** release: https://github.com/Tmanbuiz/Measure/releases/tag/screenshots
 
-They show the window helper, curtain results, listing check, a room's floor plan, saved items and the tutorial, with sample data. The camera screens (tape measure, Will it fit?) can't run in the simulator, so take those on the iPhone. Screenshots from an iPhone 17 Pro (1206 × 2622) have almost the same shape, so they can be enlarged to 1320 × 2868 for the 6.9-inch slot.
+They show the Home dashboard, window helper, curtain results, listing check, a room's floor plan, saved items and the tutorial, with sample data. The camera screens (tape measure, Will it fit?) can't run in the simulator, so take those on the iPhone. Screenshots from an iPhone 17 Pro (1206 × 2622) have almost the same shape, so they can be enlarged to 1320 × 2868 for the 6.9-inch slot.
 
 ## Category and age rating
 
 - Primary category: **Utilities**. Secondary: **Lifestyle** (optional).
 - Age rating: answer **None** to every question; the app has no user content, web access or purchases.
+
+## Launch copy
+
+Prepared English and French-Canadian titles, descriptions, searchable keywords and screenshot headlines are in [APP_STORE_COPY.md](APP_STORE_COPY.md). Final copy must match the submitted build and its real-device screenshots.

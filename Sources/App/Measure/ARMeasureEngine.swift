@@ -55,7 +55,7 @@ enum ReadingQuality {
         case .noSurface: return String(localized: "No surface")
         case .poor: return String(localized: "Rough")
         case .fair: return String(localized: "OK")
-        case .good: return String(localized: "Precise")
+        case .good: return String(localized: "Stable")
         }
     }
 }
@@ -219,7 +219,9 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         markerMesh = MeshResource.generateSphere(radius: 0.005)
         previewLine = ModelEntity(mesh: box, materials: [UnlitMaterial(color: Theme.line)])
         super.init()
+        // ARSession callbacks mutate SwiftUI state; process those callbacks on the main queue.
         arView.session.delegate = self
+        arView.session.delegateQueue = .main
         arView.renderOptions.insert(.disableMotionBlur)
         arView.renderOptions.insert(.disableDepthOfField)
         arView.scene.addAnchor(worldAnchor)
@@ -275,7 +277,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
                 announce(String(localized: "Start point placed. Now aim at the end."))
             }
         case .height:
-            guard let floorY else { return false }
+            guard let floorY, point.y > floorY + 0.005 else { return false }
             finish(kind: .height, points: [point, point.withY(floorY)])
         case .area:
             if snapsToStart, inProgress.count >= 3 {
@@ -348,19 +350,19 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     /// The last finished measurement as a record to save, averaged when it was repeated.
     func lastRecord(title: String, photoFile: String?) -> MeasurementRecord? {
         guard let last = completed.last else { return nil }
-        let segment = last.segment
-        var value = last.value
-        var samples: Int?
-        var spread: Double?
-        if let group = last.group, let summary = RepeatSummary(groupValues(group)), summary.count > 1 {
-            value = summary.mean
-            samples = summary.count
-            spread = summary.plusMinus
+        let readings = last.group.map { group in completed.filter { $0.group == group } } ?? [last]
+        func mean(_ numbers: [Double?]) -> Double? {
+            let values = numbers.compactMap { $0 }
+            return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         }
-        return MeasurementRecord(title: title, kind: last.kind, value: value, horizontal: segment?.horizontal,
-                                 vertical: segment.map { abs($0.vertical) }, angleFromLevel: segment?.angleFromLevel,
-                                 aboveFloor: last.aboveFloor, perimeter: last.perimeter, photoFile: photoFile,
-                                 samples: samples, spread: spread)
+        let summary = readings.count > 1 ? RepeatSummary(readings.map { $0.value }) : nil
+        return MeasurementRecord(title: title, kind: last.kind, value: summary?.mean ?? last.value,
+                                 horizontal: mean(readings.map { $0.segment?.horizontal }),
+                                 vertical: mean(readings.map { $0.segment.map { abs($0.vertical) } }),
+                                 angleFromLevel: mean(readings.map { $0.segment?.angleFromLevel }),
+                                 aboveFloor: mean(readings.map { $0.aboveFloor }),
+                                 perimeter: mean(readings.map { $0.perimeter }), photoFile: photoFile,
+                                 samples: summary?.count, spread: summary?.plusMinus)
     }
 
     // MARK: Will it fit?
@@ -419,7 +421,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         if let trackingMessage { return trackingMessage }
         if mode == .fit {
             if fitPlaced { return String(localized: "Walk around to check it fits. Tap Move to pick it up.") }
-            return latestPoint == nil ? String(localized: "Point the dot at the floor.")
+            return (latestPoint == nil || floorY == nil) ? String(localized: "Point at the floor until it is detected.")
                 : String(localized: "Aim where the box should go, then tap Place.")
         }
         guard livePoint != nil else { return String(localized: "Point the dot at a surface.") }
@@ -863,8 +865,8 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 
     /// While the box isn't placed, it follows the crosshair along the floor.
     private func updateFitFollow() {
-        guard mode == .fit, !fitPlaced, let point = latestPoint else { return }
-        fitPosition = Vec3(point.x, floorY ?? point.y, point.z)
+        guard mode == .fit, !fitPlaced, let point = latestPoint, let floorY else { return }
+        fitPosition = Vec3(point.x, floorY, point.z)
         updateFitTransform()
         fitRoot.isEnabled = true
     }
@@ -1013,8 +1015,9 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 /// Draws the measurement labels onto a camera snapshot.
 enum PhotoAnnotator {
     static func annotate(_ image: UIImage, labels: [ScreenLabel], viewSize: CGSize) -> UIImage {
-        guard viewSize.width > 0, !labels.isEmpty else { return image }
+        guard viewSize.width > 0, viewSize.height > 0, !labels.isEmpty else { return image }
         let factor = image.size.width / viewSize.width
+        let factorY = image.size.height / viewSize.height
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
         return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
@@ -1026,7 +1029,7 @@ enum PhotoAnnotator {
             for label in labels {
                 let text = label.text as NSString
                 let size = text.size(withAttributes: attributes)
-                let centre = CGPoint(x: label.position.x * factor, y: label.position.y * factor)
+                let centre = CGPoint(x: label.position.x * factor, y: label.position.y * factorY)
                 let box = CGRect(x: centre.x - size.width / 2 - 8 * factor, y: centre.y - size.height / 2 - 4 * factor,
                                  width: size.width + 16 * factor, height: size.height + 8 * factor)
                 UIColor.black.withAlphaComponent(0.72).setFill()

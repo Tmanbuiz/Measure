@@ -57,7 +57,7 @@ struct MeasureScreen: View {
             Button("Save") { save() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It's saved with a photo that shows the sizes, under Saved.")
+            Text("The reading is saved to Library, with an annotated photo when the camera snapshot succeeds.")
         }
         .sheet(item: $sharedPhoto) { photo in
             PhotoShareSheet(photo: photo)
@@ -86,6 +86,8 @@ struct MeasureScreen: View {
                 }
             }
             .pickerStyle(.segmented)
+            .padding(6)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
             HStack(spacing: 8) {
                 QualityBadge(quality: engine.quality)
@@ -192,7 +194,7 @@ struct MeasureScreen: View {
     }
 
     private var fitButtons: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 8) {
             CircleButton(symbol: "slider.horizontal.3", label: String(localized: "Change size")) {
                 choosingFitSize = true
             }
@@ -225,9 +227,12 @@ struct MeasureScreen: View {
         engine.annotatedSnapshot { image in
             let photo = image.flatMap { store.savePhoto($0) }
             guard let record = engine.lastRecord(title: title, photoFile: photo) else { return }
-            store.add(record)
-            settings.success()
-            showToast(String(localized: "Measurement saved"))
+            if store.add(record) {
+                settings.success()
+                showToast(photo == nil
+                    ? String(localized: "Measurement saved without a photo")
+                    : String(localized: "Measurement saved"))
+            }
         }
     }
 
@@ -384,7 +389,7 @@ struct ReadingCard: View {
                                 caption: reading.caption)
                 }
                 if let plusMinus = reading.plusMinus {
-                    Text("± \(settings.length(plusMinus)) between readings")
+                    Text("Repeat variation: ± \(settings.length(plusMinus)) (not accuracy)")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(plusMinus <= 0.005 ? Color.green : Color.orange)
                 }
@@ -454,6 +459,9 @@ struct FitPanel: View {
                 Text(name)
                     .font(.headline)
                 Text("\(settings.length(size.x)) wide · \(settings.length(size.z)) deep · \(settings.length(size.y)) high")
+                Text("Visual guide only. Does not detect collisions or clearance.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -574,10 +582,17 @@ struct CircleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .frame(width: 50, height: 50)
-                .background(.ultraThinMaterial, in: Circle())
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: Circle())
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+            .frame(width: 50)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -607,7 +622,7 @@ struct AddPointButton: View {
             }
             .foregroundStyle(.black)
             .frame(width: 74, height: 74)
-            .background(Circle().fill(Color.white))
+            .background(Circle().fill(Theme.accent))
             .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
         }
         .buttonStyle(.plain)

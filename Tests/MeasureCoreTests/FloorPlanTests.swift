@@ -14,6 +14,24 @@ final class FloorPlanTests: XCTestCase {
         return FloorPlan(segments: walls + [window], ceilingHeight: 2.4)
     }
 
+    func testProjectAndLinkedRecordsSurviveEncoding() throws {
+        let project = MeasureProject(name: "Renovation")
+        let measurement = MeasurementRecord(title: "Desk wall", kind: .distance, value: 2.3,
+                                            projectID: project.id)
+        let projectData = try JSONEncoder().encode(project)
+        let measurementData = try JSONEncoder().encode(measurement)
+        XCTAssertEqual(try JSONDecoder().decode(MeasureProject.self, from: projectData), project)
+        XCTAssertEqual(try JSONDecoder().decode(MeasurementRecord.self, from: measurementData).projectID, project.id)
+    }
+
+    func testLegacyRecordWithoutProjectIDIsReadable() throws {
+        let json = #"{"id":"00000000-0000-0000-0000-000000000001","date":0,"title":"Legacy","kind":"distance","value":1.2}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let record = try decoder.decode(MeasurementRecord.self, from: Data(json.utf8))
+        XCTAssertNil(record.projectID)
+    }
+
     func testSegmentFromCentre() {
         let segment = PlanBuilder.segment(center: Vec2(1, 1), direction: Vec2(2, 0), length: 4, kind: .wall, height: 2.4)
         XCTAssertEqual(segment.start, Vec2(-1, 1))
@@ -38,7 +56,7 @@ final class FloorPlanTests: XCTestCase {
         XCTAssertFalse(estimate.isExact)
         plan.floorArea = 11.6
         XCTAssertEqual(try XCTUnwrap(plan.areaEstimate).value, 11.6, accuracy: 1e-9)
-        XCTAssertTrue(try XCTUnwrap(plan.areaEstimate).isExact)
+        XCTAssertFalse(try XCTUnwrap(plan.areaEstimate).isExact)
     }
 
     func testLayoutKeepsThePlanInsideThePadding() throws {

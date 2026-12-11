@@ -1,19 +1,61 @@
 import SwiftUI
 
-/// Everything saved: tape measurements and windows. Rooms live in their own tab.
+/// A single library for measurements, windows and rooms.
 struct SavedScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var settings: AppSettings
     @State private var showSettings = false
+    @State private var showCreateProject = false
+    @State private var projectName = ""
 
     var body: some View {
         NavigationStack {
             Group {
-                if store.measurements.isEmpty && store.windows.isEmpty {
+                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty && store.projects.isEmpty {
                     ContentUnavailableView("Nothing saved yet", systemImage: "tray",
-                                           description: Text("Measurements and windows you save show up here."))
+                                           description: Text("Your measurements, windows and room scans show up here."))
                 } else {
                     List {
+                        if !store.projects.isEmpty {
+                            Section("Projects") {
+                                ForEach(store.projects) { project in
+                                    NavigationLink {
+                                        ProjectDetailView(projectID: project.id)
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "folder.fill")
+                                                .foregroundStyle(Theme.accent)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(project.name).font(.headline)
+                                                if store.activeProjectID == project.id {
+                                                    Text("Current project")
+                                                        .font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                .onDelete(perform: store.deleteProjects)
+                            }
+                        }
+                        if !store.rooms.isEmpty {
+                            Section("Rooms") {
+                                ForEach(store.rooms) { room in
+                                    NavigationLink {
+                                        RoomDetailView(roomID: room.id)
+                                    } label: { RoomRow(room: room) }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveRoom(room.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveRoom(room.id, to: project.id) }
+                                            }
+                                        }
+                                    }
+                                }
+                                .onDelete(perform: store.deleteRooms)
+                            }
+                        }
                         if !store.measurements.isEmpty {
                             Section("Measurements") {
                                 ForEach(store.measurements) { record in
@@ -21,6 +63,14 @@ struct SavedScreen: View {
                                         MeasurementDetailView(recordID: record.id)
                                     } label: {
                                         MeasurementRow(record: record)
+                                    }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveMeasurement(record.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveMeasurement(record.id, to: project.id) }
+                                            }
+                                        }
                                     }
                                 }
                                 .onDelete(perform: store.deleteMeasurements)
@@ -39,6 +89,14 @@ struct SavedScreen: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveWindow(window.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveWindow(window.id, to: project.id) }
+                                            }
+                                        }
+                                    }
                                 }
                                 .onDelete(perform: store.deleteWindows)
                             }
@@ -46,8 +104,15 @@ struct SavedScreen: View {
                     }
                 }
             }
-            .navigationTitle("Saved")
+            .navigationTitle("Library")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        projectName = ""
+                        showCreateProject = true
+                    } label: { Image(systemName: "folder.badge.plus") }
+                        .accessibilityLabel("Create a project")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSettings = true
@@ -59,6 +124,13 @@ struct SavedScreen: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .alert("New project", isPresented: $showCreateProject) {
+                TextField("Project name", text: $projectName)
+                Button("Create") { _ = store.createProject(name: projectName) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Future measurements, windows and room scans will be saved to this project until you change it.")
             }
         }
     }
@@ -118,6 +190,7 @@ struct MeasurementDetailView: View {
     let recordID: UUID
     @State private var renaming = false
     @State private var newTitle = ""
+    @State private var measurementPDF: URL?
 
     init(recordID: UUID) {
         self.recordID = recordID
@@ -174,7 +247,7 @@ struct MeasurementDetailView: View {
                 }
                 if let samples = record.samples, let spread = record.spread {
                     LabeledContent("Readings averaged", value: String(samples))
-                    LabeledContent("Spread", value: "± \(settings.length(spread))")
+                    LabeledContent("Repeat variation (not accuracy)", value: "± \(settings.length(spread))")
                 }
                 LabeledContent("Saved on", value: record.date.formatted(date: .long, time: .shortened))
             }
@@ -185,6 +258,11 @@ struct MeasurementDetailView: View {
                         Label("Share the photo", systemImage: "photo")
                     }
                 }
+                if let measurementPDF {
+                    ShareLink(item: measurementPDF) {
+                        Label("Share measurement report (PDF)", systemImage: "doc.richtext")
+                    }
+                }
                 ShareLink(item: shareText(record)) {
                     Label("Share as text", systemImage: "square.and.arrow.up")
                 }
@@ -192,6 +270,10 @@ struct MeasurementDetailView: View {
         }
         .navigationTitle(record.title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: record.id) {
+            measurementPDF = MeasureReport.measurement(record, settings: settings,
+                                                       photo: record.photoFile.flatMap(store.photo(named:)))
+        }
         .toolbar {
             Button("Rename") {
                 newTitle = record.title
@@ -220,6 +302,7 @@ struct MeasurementDetailView: View {
 /// A saved window with its curtain, rod and blind sizes.
 struct SavedWindowView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var windowPDF: URL?
     let window: SavedWindow
 
     init(window: SavedWindow) {
@@ -245,6 +328,16 @@ struct SavedWindowView: View {
             CurtainResultsSections(measurements: window.measurements, preferences: window.preferences)
             Section {
                 NavigationLink {
+                    WindowHelperForm(savedWindow: window)
+                } label: {
+                    Label("Edit window measurements and style", systemImage: "pencil")
+                }
+                if let windowPDF {
+                    ShareLink(item: windowPDF) {
+                        Label("Share window shopping plan (PDF)", systemImage: "doc.richtext")
+                    }
+                }
+                NavigationLink {
                     ListingCheckView(measurements: window.measurements, preferences: window.preferences)
                 } label: {
                     Label("Check a product listing", systemImage: "tag")
@@ -253,5 +346,8 @@ struct SavedWindowView: View {
         }
         .navigationTitle(window.name)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: window.id) {
+            windowPDF = MeasureReport.window(window, settings: settings)
+        }
     }
 }

@@ -88,9 +88,10 @@ struct RoomScanView: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let record = RoomRecord(id: id, name: trimmed.isEmpty ? String(localized: "Room") : trimmed, plan: RoomPlanConverter.plan(from: room),
                                 modelFile: modelFile)
-        store.add(room: record)
-        settings.success()
-        dismiss()
+        if store.add(room: record) {
+            settings.success()
+            dismiss()
+        }
     }
 }
 

@@ -18,7 +18,7 @@ struct OnboardingView: View {
              text: String(localized: "Point the dot at a surface and tap + at each end. On iPhone Pro models, the LiDAR sensor makes readings more precise.")),
         Page(id: 1, symbol: "scope",
              title: String(localized: "Watch the colour"),
-             text: String(localized: "Green means a precise reading, yellow is OK, red is rough. The dot snaps onto edges and corners, and the magnifier shows exactly where it will land.")),
+             text: String(localized: "Green means a stable sensor reading, yellow is OK, red is rough. It does not guarantee an exact measurement. The dot snaps onto edges and corners, and the magnifier shows exactly where it will land.")),
         Page(id: 2, symbol: "curtains.closed",
              title: String(localized: "Plan curtains and blinds"),
              text: String(localized: "Measure a window to get the curtain length, rod size and how many panels to buy, or check a size from a shop.")),
