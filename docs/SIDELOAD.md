@@ -1,6 +1,6 @@
 # Install by sideloading
 
-Every push to main builds an unsigned `WianTribeMeasure.ipa`. Download the newest one here:
+Every push to main builds an unsigned `WianTribeMeasure.ipa` (in the "Build iPhone app" workflow, after the tests and the simulator launch pass). Download the newest one here:
 
 https://github.com/Tmanbuiz/Measure/releases/download/sideload/WianTribeMeasure.ipa
 
