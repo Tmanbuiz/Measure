@@ -5,10 +5,11 @@ The app's screenshot mode (Sources/App/ScreenshotMode.swift) shows sample data f
 Screenshots go to build/screenshots/<language>-<number>-<scene>.png. The camera screens need a real
 iPhone, so take those on the phone.
 """
-import json
 import pathlib
 import subprocess
 import time
+
+from sim_device import pick
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUNDLE_ID = "com.wiantribe.measure"
@@ -27,17 +28,9 @@ def run(*args, check=True):
     return result.stdout.strip()
 
 
-data = json.loads(run("xcrun", "simctl", "list", "--json"))
-runtimes = [r for r in data["runtimes"] if r.get("isAvailable") and "iOS" in r["name"]]
-runtime = sorted(runtimes, key=lambda r: tuple(int(x) for x in r["version"].split(".")))[-1]
-iphones = [d for d in runtime.get("supportedDeviceTypes", []) if d.get("productFamily") == "iPhone"] \
-    or [d for d in data["devicetypes"] if d["name"].startswith("iPhone")]
-names = [d["name"] for d in iphones]
 # The App Store needs 6.9-inch screenshots (1320 x 2868); the newest Pro Max has that screen.
-choice = next((n for n in ("iPhone 17 Pro Max", "iPhone 16 Pro Max") if n in names), None) \
-    or next((n for n in reversed(names) if n.endswith("Pro Max")), names[-1])
-device_type = next(d for d in iphones if d["name"] == choice)
-print(f"Simulator: {choice} on {runtime['name']}")
+device_type, runtime = pick(["iPhone 17 Pro Max", "iPhone 16 Pro Max"], lambda name: name.endswith("Pro Max"))
+print(f"Simulator: {device_type['name']} on {runtime['name']}")
 device = run("xcrun", "simctl", "create", "WianTribe Measure Screenshots", device_type["identifier"], runtime["identifier"])
 OUTPUT.mkdir(parents=True, exist_ok=True)
 try:
