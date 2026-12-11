@@ -1,0 +1,119 @@
+name: Upload to TestFlight
+# Run from the Actions tab ("Run workflow"). Signs with your Apple Developer account through an
+# App Store Connect API key and uploads the build to TestFlight. No Mac needed.
+on:
+  push:
+    branches: ['testflight/release']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check Xcode version
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ')/ iOS SDK $sdk"
+      - name: Test measuring and curtain maths
+        run: swift test --jobs 2
+      - name: Check secrets are set
+        run: |
+          missing=""
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "$(printenv "SECRET_$name")" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then echo "::error title=Missing secrets::Add these in Settings → Secrets and variables → Actions:$missing"; exit 1; fi
+        env:
+          SECRET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SECRET_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          SECRET_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SECRET_ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      - name: Save the API key for Xcode
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        # Accepts the key however it was pasted (Windows line endings, squashed onto one line,
+        # stray spaces or quotes, or only the middle part) and rebuilds a clean PEM file.
+        # Never prints the key itself.
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          python3 - "$RUNNER_TEMP/keys/AuthKey.p8" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("ASC_KEY_P8", "")
+          text = raw.replace("\r", "").strip().strip('"').strip("'")
+          text = text.replace("\\n", "\n")
+          body = re.sub(r"-----(BEGIN|END)[A-Z ]*-----", "", text)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          def fail(msg):
+              print(f"::error title=ASC_KEY_P8 looks wrong::{msg} Open the AuthKey_XXXX.p8 file you downloaded, select everything, copy it, and paste it as the new value of the ASC_KEY_P8 secret (Settings → Secrets and variables → Actions → ASC_KEY_P8 → Update).")
+              sys.exit(1)
+          if not body:
+              fail("The secret is empty.")
+          if re.fullmatch(r"[A-Z0-9]{10}", body) or "-" in raw and len(body) < 60:
+              fail("It looks like an ID was pasted instead of the key file's contents.")
+          try:
+              der = base64.b64decode(body + "=" * (-len(body) % 4), validate=False)
+          except Exception:
+              fail("The contents are not a valid key.")
+          if len(der) < 100 or der[0] != 0x30:
+              fail(f"The contents are not a valid key ({len(body)} characters found; an Apple key has about 200).")
+          lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n"
+          with open(sys.argv[1], "w") as f:
+              f.write(pem)
+          print(f"Key file prepared ({len(body)} characters).")
+          PY
+          chmod 600 "$RUNNER_TEMP/keys/AuthKey.p8"
+      - name: Register the bundle ID and check the App Store Connect app
+        run: python3 Scripts/asc_setup.py "$RUNNER_TEMP/keys/AuthKey.p8"
+      - name: Generate the Xcode project
+        run: python3 Scripts/generate_project.py
+      - name: Archive
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild -project WianTribeMeasure.xcodeproj -scheme WianTribeMeasure -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/WianTribeMeasure.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
+            archive 2>&1 | tee build/logs/archive.log
+      - name: Upload to App Store Connect
+        run: |
+          set -o pipefail
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/WianTribeMeasure.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee build/logs/upload.log
+          echo "::notice title=Uploaded::Build ${{ github.run_number }} was sent to App Store Connect. It appears in TestFlight after Apple finishes processing (usually 10–30 minutes)."
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -hE "error:|Error Domain|No profiles|No Account|provisioning|ITMS-" build/logs/*.log 2>/dev/null | sort -u | head -30 | while read -r line; do
+            echo "::error::${line:0:900}"
+          done
+      - name: Remove the key file
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
