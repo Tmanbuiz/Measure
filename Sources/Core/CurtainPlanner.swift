@@ -383,7 +383,7 @@ extension ListingSize {
         let width = inches(rawWidth, unit: widthUnit)
         let length = inches(rawLength, unit: lengthUnit)
         guard width.isFinite, length.isFinite, width >= 1, length >= 1,
-              width <= 400, length <= 400 else { return nil }
+              width <= 240, length <= 240 else { return nil }
         let count = firstMatch(#"([0-9]+)\s*(?:-\s*)?(?:panels?|pcs|pieces)"#, in: text)?.first
         let panels = count.flatMap(Int.init) ?? 2
         guard (1...40).contains(panels) else { return nil }
