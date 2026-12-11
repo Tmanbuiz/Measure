@@ -64,6 +64,7 @@ struct WindowHelperForm: View {
     @State private var showSave = false
     @State private var windowName = ""
     @State private var savedMessage = false
+    @State private var step = 0
     @State private var scannedNote: String?
 
     init(initial: WindowMeasurements? = nil, sourceName: String? = nil) {
@@ -75,13 +76,44 @@ struct WindowHelperForm: View {
     }
 
     private var measurements: WindowMeasurements? {
-        guard let width = frameWidth, width >= 0.1, let top = frameTop, top >= 0.3 else { return nil }
+        guard validationMessage == nil, let width = frameWidth, let top = frameTop else { return nil }
         return WindowMeasurements(frameWidth: width, frameTopHeight: top, sillHeight: sill, ceilingHeight: ceiling,
                                   heaterTopHeight: hasHeater ? heaterTop : nil)
     }
 
+    private var validationMessage: String? {
+        guard let width = frameWidth, let top = frameTop else {
+            return "Add the frame width and height to the top of the window."
+        }
+        if width < 0.1 || width > 12 { return "Please check the frame width (10 cm to 12 m)." }
+        if top < 0.3 || top > 8 { return "Please check the height to the top of the frame." }
+        if let sill, (sill < 0 || sill >= top) { return "The sill must be below the top of the frame." }
+        if let ceiling, (ceiling <= top || ceiling > 12) { return "The ceiling must be higher than the frame." }
+        if hasHeater {
+            guard let heaterTop, heaterTop >= 0, heaterTop < top else {
+                return "Please check the heater's height beneath the window."
+            }
+        }
+        return nil
+    }
+
     var body: some View {
         Form {
+            Section {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("Step \(step + 1) of 3").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                    HStack(spacing: 6) {
+                        ForEach(0..<3, id: \.self) { index in
+                            Capsule().fill(index <= step ? Theme.accent : Color.secondary.opacity(0.20))
+                                .frame(height: 5)
+                        }
+                    }
+                    Text(step == 0 ? "Measure your window" : (step == 1 ? "Choose your style" : "Your fitting plan"))
+                        .font(.headline)
+                }
+                .padding(.vertical, 6)
+            }
+            if step == 0 {
             if let scannedNote {
                 Section {
                     Label {
@@ -128,7 +160,15 @@ struct WindowHelperForm: View {
             } footer: {
                 Text("Tap the camera button to measure with your iPhone, or type the number.")
             }
-
+            if let validationMessage {
+                Section {
+                    Label(validationMessage, systemImage: "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            }
+            if step == 1 {
             Section("Curtains") {
                 Picker("Style", selection: $preferences.style) {
                     ForEach(CurtainStyle.allCases) { style in
@@ -152,7 +192,8 @@ struct WindowHelperForm: View {
                     LabeledContent("Rod past each side", value: settings.length(preferences.rodExtensionPerSide))
                 }
             }
-
+            }
+            if step == 2 {
             if let measurements {
                 CurtainResultsSections(measurements: measurements, preferences: preferences)
                 Section {
@@ -170,12 +211,31 @@ struct WindowHelperForm: View {
                 }
             } else {
                 Section {
-                    Text("Add the frame width and the height to the top of the frame to see curtain, rod and blind sizes.")
+                    Text("Return to the measurements and check the window sizes before continuing.")
                         .foregroundStyle(.secondary)
                 }
             }
+            }
+            Section {
+                HStack {
+                    if step > 0 {
+                        Button("Back") { withAnimation { step -= 1 } }
+                            .buttonStyle(.bordered)
+                    }
+                    Spacer()
+                    if step < 2 {
+                        Button("Continue") { withAnimation { step += 1 } }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(step == 0 && measurements == nil)
+                    } else {
+                        Button("Edit measurements") { withAnimation { step = 0 } }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
         }
-        .navigationTitle("Windows")
+        .navigationTitle("Window planner")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
@@ -197,7 +257,7 @@ struct WindowHelperForm: View {
         .alert("Window saved", isPresented: $savedMessage) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("You'll find it under Saved.")
+            Text("You'll find it in your Library.")
         }
     }
 
@@ -238,10 +298,11 @@ struct WindowHelperForm: View {
     private func saveWindow() {
         guard let measurements else { return }
         let trimmed = windowName.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.save(window: SavedWindow(name: trimmed.isEmpty ? String(localized: "Window") : trimmed, measurements: measurements,
-                                       preferences: preferences))
-        settings.success()
-        savedMessage = true
+        if store.save(window: SavedWindow(name: trimmed.isEmpty ? String(localized: "Window") : trimmed,
+                                          measurements: measurements, preferences: preferences)) {
+            settings.success()
+            savedMessage = true
+        }
     }
 
     private func hideKeyboard() {
