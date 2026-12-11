@@ -368,7 +368,7 @@ extension ListingSize {
     /// Store everything as inches to preserve CurtainPlanner's calculation contract.
     public static func parse(_ text: String) -> ListingSize? {
         let pattern = #"([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|inches|inch|in|")?\s*(?:w(?:idth)?)?\s*[x×X*]\s*([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|inches|inch|in|")?\s*(?:l(?:ength)?)?\s*(mm|cm|inches|inch|in|")?"#
-        guard let parts = firstMatch(pattern, in: text), parts.count == 6,
+        guard let parts = firstMatch(pattern, in: text), parts.count == 5,
               let rawWidth = Double(parts[0].replacingOccurrences(of: ",", with: ".")),
               let rawLength = Double(parts[2].replacingOccurrences(of: ",", with: ".")) else { return nil }
         let widthUnit = parts[1].isEmpty ? (parts[3].isEmpty ? parts[4] : parts[3]) : parts[1]

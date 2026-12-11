@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything saved: tape measurements and windows. Rooms live in their own tab.
+/// A single library for measurements, windows and rooms.
 struct SavedScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var settings: AppSettings
@@ -9,11 +9,21 @@ struct SavedScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if store.measurements.isEmpty && store.windows.isEmpty {
+                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty {
                     ContentUnavailableView("Nothing saved yet", systemImage: "tray",
-                                           description: Text("Measurements and windows you save show up here."))
+                                           description: Text("Your measurements, windows and room scans show up here."))
                 } else {
                     List {
+                        if !store.rooms.isEmpty {
+                            Section("Rooms") {
+                                ForEach(store.rooms) { room in
+                                    NavigationLink {
+                                        RoomDetailView(roomID: room.id)
+                                    } label: { RoomRow(room: room) }
+                                }
+                                .onDelete(perform: store.deleteRooms)
+                            }
+                        }
                         if !store.measurements.isEmpty {
                             Section("Measurements") {
                                 ForEach(store.measurements) { record in
@@ -46,7 +56,7 @@ struct SavedScreen: View {
                     }
                 }
             }
-            .navigationTitle("Saved")
+            .navigationTitle("Library")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -174,7 +184,7 @@ struct MeasurementDetailView: View {
                 }
                 if let samples = record.samples, let spread = record.spread {
                     LabeledContent("Readings averaged", value: String(samples))
-                    LabeledContent("Spread", value: "± \(settings.length(spread))")
+                    LabeledContent("Repeat variation (not accuracy)", value: "± \(settings.length(spread))")
                 }
                 LabeledContent("Saved on", value: record.date.formatted(date: .long, time: .shortened))
             }

@@ -17,48 +17,44 @@ struct WianTribeMeasureApp: App {
 
 struct RootView: View {
     @EnvironmentObject private var settings: AppSettings
-
-    enum Tab: Hashable {
-        case measure
-        case windows
-        case rooms
-        case saved
-    }
-
-    @State private var tab: Tab = ScreenshotScene.current?.tab ?? .measure
+    @EnvironmentObject private var store: AppStore
+    enum Tab: Hashable { case home, measure, plan, saved }
+    @State private var tab: Tab = ScreenshotScene.current?.tab ?? .home
 
     var body: some View {
         TabView(selection: $tab) {
+            DashboardScreen(onMeasure: { tab = .measure },
+                            onPlan: { tab = .plan },
+                            onLibrary: { tab = .saved })
+                .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
             MeasureScreen()
-                .tabItem { Label("Measure", systemImage: "ruler") }
-                .tag(Tab.measure)
+                .tabItem { Label("Measure", systemImage: "ruler") }.tag(Tab.measure)
             Group {
-                if let scene = ScreenshotScene.current, scene.tab == .windows {
-                    ScreenshotWindowsView(scene: scene)
+                if let scene = ScreenshotScene.current {
+                    switch scene {
+                    case .windows, .curtains, .listing: ScreenshotWindowsView(scene: scene)
+                    case .rooms: NavigationStack { RoomDetailView(roomID: SampleData.livingRoom.id) }
+                    case .saved, .tutorial: PlanHubScreen()
+                    }
                 } else {
-                    WindowHelperScreen()
+                    PlanHubScreen()
                 }
             }
-            .tabItem { Label("Windows", systemImage: "curtains.closed") }
-            .tag(Tab.windows)
-            Group {
-                if ScreenshotScene.current == .rooms {
-                    NavigationStack { RoomDetailView(roomID: SampleData.livingRoom.id) }
-                } else {
-                    RoomsScreen()
-                }
-            }
-            .tabItem { Label("Rooms", systemImage: "square.split.bottomrightquarter") }
-            .tag(Tab.rooms)
+            .tabItem { Label("Plan", systemImage: "square.grid.2x2") }.tag(Tab.plan)
             SavedScreen()
-                .tabItem { Label("Saved", systemImage: "tray.full") }
-                .tag(Tab.saved)
+                .tabItem { Label("Library", systemImage: "square.stack.3d.up") }.tag(Tab.saved)
         }
         .fullScreenCover(isPresented: Binding(
             get: { !settings.hasSeenTutorial },
-            set: { showing in if !showing { settings.hasSeenTutorial = true } }
+            set: { if !$0 { settings.hasSeenTutorial = true } }
+        )) { OnboardingView() }
+        .alert("Storage problem", isPresented: Binding(
+            get: { store.storageError != nil },
+            set: { if !$0 { store.clearStorageError() } }
         )) {
-            OnboardingView()
+            Button("OK", role: .cancel) { store.clearStorageError() }
+        } message: {
+            Text(store.storageError ?? "")
         }
     }
 }

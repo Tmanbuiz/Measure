@@ -19,8 +19,8 @@ enum ScreenshotScene: String, CaseIterable {
 
     var tab: RootView.Tab {
         switch self {
-        case .windows, .curtains, .listing: return .windows
-        case .rooms: return .rooms
+        case .windows, .curtains, .listing: return .plan
+        case .rooms: return .plan
         case .saved, .tutorial: return .saved
         }
     }
