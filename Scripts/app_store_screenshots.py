@@ -17,6 +17,8 @@ APP = ROOT / "build/simulator/Build/Products/Debug-iphonesimulator/WianTribeMeas
 OUTPUT = ROOT / "build/screenshots"
 SCENES = ["windows", "curtains", "listing", "rooms", "saved", "tutorial"]
 LANGUAGES = [("en", "en_US"), ("fr", "fr_CA")]
+# A screen that hasn't drawn yet (white, with only the status bar) is about 80 KB; real screens are 160 KB or more.
+BLANK_BYTES = 120_000
 
 
 def run(*args, check=True):
@@ -26,6 +28,20 @@ def run(*args, check=True):
         print(f"::error title=simctl::{message}")
         raise SystemExit(result.returncode)
     return result.stdout.strip()
+
+
+def capture(path):
+    """Screenshot once the screen has settled: two captures in a row the same, and not a blank launch screen."""
+    previous = None
+    for _ in range(10):
+        run("xcrun", "simctl", "io", device, "screenshot", "--type=png", str(path))
+        data = path.read_bytes()
+        if data == previous and len(data) > BLANK_BYTES:
+            print(f"Saved {path.name}")
+            return
+        previous = data
+        time.sleep(2)
+    print(f"::warning title=Screenshot not settled::{path.name} kept changing or stayed blank")
 
 
 # The App Store needs 6.9-inch screenshots (1320 x 2868); the newest Pro Max has that screen.
@@ -45,11 +61,10 @@ try:
         for number, scene in enumerate(SCENES, start=1):
             run("xcrun", "simctl", "launch", "--terminate-running-process", device, BUNDLE_ID,
                 "-screenshot", scene, "-AppleLanguages", f"({language})", "-AppleLocale", locale)
-            time.sleep(10 if first else 5)
+            time.sleep(8 if first else 3)
             first = False
             path = OUTPUT / f"{language}-{number}-{scene}.png"
-            run("xcrun", "simctl", "io", device, "screenshot", str(path))
-            print(f"Saved {path.name}")
+            capture(path)
         run("xcrun", "simctl", "terminate", device, BUNDLE_ID, check=False)
     size = run("sips", "-g", "pixelWidth", "-g", "pixelHeight", str(OUTPUT / "en-1-windows.png"))
     print(size)
