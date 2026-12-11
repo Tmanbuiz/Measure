@@ -16,6 +16,29 @@ public enum UnitSystem: String, Codable, CaseIterable, Identifiable {
     public var other: UnitSystem { self == .metric ? .imperial : .metric }
 }
 
+/// How numbers and unit names are written in the user's language: "2.35 m" and "84 in" in English,
+/// "2,35 m" and "84 po" in French.
+public struct LengthStyle: Equatable {
+    public var decimalSeparator: String
+    /// Short name for inches: "in", or "po" (pouces) in French.
+    public var inchName: String
+    /// Short name for feet, used for square feet: "ft", or "pi" (pieds) in French.
+    public var footName: String
+
+    public init(decimalSeparator: String = ".", inchName: String = "in", footName: String = "ft") {
+        self.decimalSeparator = decimalSeparator
+        self.inchName = inchName
+        self.footName = footName
+    }
+
+    public static let english = LengthStyle()
+
+    /// Puts the user's decimal separator into a number written by `String(format:)`.
+    func localize(_ text: String) -> String {
+        decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: decimalSeparator)
+    }
+}
+
 public enum LengthFormat {
     public static let metresPerInch = 0.0254
 
@@ -23,18 +46,18 @@ public enum LengthFormat {
     public static func metres(fromInches inches: Double) -> Double { inches * metresPerInch }
 
     /// 2.35 m, 86.4 cm. Lengths under a metre are shown in centimetres.
-    public static func metric(_ metres: Double) -> String {
+    public static func metric(_ metres: Double, style: LengthStyle = .english) -> String {
         let sign = metres < 0 ? "-" : ""
         let value = abs(metres)
         if value >= 1 {
-            return sign + String(format: "%.2f m", value)
+            return sign + style.localize(String(format: "%.2f m", value))
         }
-        return sign + String(format: "%.1f cm", value * 100)
+        return sign + style.localize(String(format: "%.1f cm", value * 100))
     }
 
     /// Whole or decimal centimetres, for sizes such as curtains and rods: "196 cm", "3.8 cm".
-    public static func centimetres(_ metres: Double, decimals: Int = 0) -> String {
-        String(format: "%.\(max(0, decimals))f cm", metres * 100)
+    public static func centimetres(_ metres: Double, decimals: Int = 0, style: LengthStyle = .english) -> String {
+        style.localize(String(format: "%.\(max(0, decimals))f cm", metres * 100))
     }
 
     /// Feet and inches rounded to a fraction of an inch: 7′ 8½″, 11⅛″.
@@ -54,25 +77,26 @@ public enum LengthFormat {
     }
 
     /// Inches only, as product sizes are written: "84 in", "89¼ in".
-    public static func inches(_ metres: Double, fraction: Int = 8) -> String {
+    public static func inches(_ metres: Double, fraction: Int = 8, style: LengthStyle = .english) -> String {
         let step = max(1, fraction)
         let totalSteps = Int((abs(inchesValue(metres)) * Double(step)).rounded())
         let sign = metres < 0 ? "-" : ""
-        return sign + inchText(steps: totalSteps, step: step) + " in"
+        return sign + inchText(steps: totalSteps, step: step) + " " + style.inchName
     }
 
-    public static func string(_ metres: Double, system: UnitSystem, fraction: Int = 8) -> String {
+    public static func string(_ metres: Double, system: UnitSystem, fraction: Int = 8,
+                              style: LengthStyle = .english) -> String {
         switch system {
-        case .metric: return metric(metres)
+        case .metric: return metric(metres, style: style)
         case .imperial: return imperial(metres, fraction: fraction)
         }
     }
 
     /// 4.52 m² or 48.7 ft².
-    public static func area(_ squareMetres: Double, system: UnitSystem) -> String {
+    public static func area(_ squareMetres: Double, system: UnitSystem, style: LengthStyle = .english) -> String {
         switch system {
-        case .metric: return String(format: "%.2f m²", squareMetres)
-        case .imperial: return String(format: "%.1f ft²", squareMetres * 10.763_910_4)
+        case .metric: return style.localize(String(format: "%.2f m²", squareMetres))
+        case .imperial: return style.localize(String(format: "%.1f ", squareMetres * 10.763_910_4)) + style.footName + "²"
         }
     }
 

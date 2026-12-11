@@ -227,7 +227,7 @@ struct MeasureScreen: View {
             guard let record = engine.lastRecord(title: title, photoFile: photo) else { return }
             store.add(record)
             settings.success()
-            showToast(String(localized: "Saved"))
+            showToast(String(localized: "Measurement saved"))
         }
     }
 
@@ -377,7 +377,7 @@ struct ReadingCard: View {
             VStack(spacing: 10) {
                 if reading.isArea {
                     ReadingView(value: settings.area(reading.value),
-                                other: LengthFormat.area(reading.value, system: settings.unitSystem.other),
+                                other: settings.otherArea(reading.value),
                                 caption: reading.caption)
                 } else {
                     ReadingView(value: settings.length(reading.value), other: settings.otherLength(reading.value),
@@ -392,7 +392,7 @@ struct ReadingCard: View {
                     HStack(spacing: 6) {
                         DetailChip(title: String(localized: "Across"), value: settings.length(segment.horizontal))
                         DetailChip(title: String(localized: "Up/down"), value: settings.length(abs(segment.vertical)))
-                        DetailChip(title: String(localized: "Angle"), value: String(format: "%.0f°", segment.angleFromLevel))
+                        DetailChip(title: String(localized: "Angle"), value: segment.angleFromLevel.decimal(0) + "°")
                         if let above = reading.aboveFloor {
                             DetailChip(title: String(localized: "Above floor"), value: settings.length(above))
                         }

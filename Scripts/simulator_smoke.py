@@ -4,12 +4,13 @@
 The camera doesn't work in the simulator, so this checks that the app starts and shows its screens
 without crashing; measuring itself needs a real iPhone.
 """
-import json
 import os
 import pathlib
 import re
 import subprocess
 import time
+
+from sim_device import pick
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUNDLE_ID = "com.wiantribe.measure"
@@ -25,16 +26,8 @@ def run(*args):
     return result.stdout.strip()
 
 
-data = json.loads(run("xcrun", "simctl", "list", "--json"))
-runtimes = [r for r in data["runtimes"] if r.get("isAvailable") and "iOS" in r["name"]]
-runtime = sorted(runtimes, key=lambda r: tuple(int(x) for x in r["version"].split(".")))[-1]
-iphones = [d for d in runtime.get("supportedDeviceTypes", []) if d.get("productFamily") == "iPhone"] \
-    or [d for d in data["devicetypes"] if d["name"].startswith("iPhone")]
 # A plain one-screen iPhone, preferably a recent Pro (the kind with LiDAR, even though the simulator has no camera).
-single = [d for d in iphones if not any(word in d["name"] for word in ("Duo", "Fold", "Flip"))] or iphones
-by_name = {d["name"]: d for d in single}
-device_type = next((by_name[name] for name in ("iPhone 17 Pro", "iPhone 16 Pro", "iPhone 15 Pro") if name in by_name), None) \
-    or next((d for d in reversed(single) if "Pro" in d["name"] and "Max" not in d["name"]), single[-1])
+device_type, runtime = pick(["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 15 Pro"], lambda name: True)
 print(f"Simulator: {device_type['name']} on {runtime['name']}")
 device = run("xcrun", "simctl", "create", "WianTribe Measure QA", device_type["identifier"], runtime["identifier"])
 try:

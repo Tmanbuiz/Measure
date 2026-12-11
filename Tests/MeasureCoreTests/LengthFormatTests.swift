@@ -37,4 +37,16 @@ final class LengthFormatTests: XCTestCase {
         XCTAssertEqual(LengthFormat.string(2.35, system: .imperial), "7′ 8½″")
         XCTAssertEqual(UnitSystem.metric.other, .imperial)
     }
+
+    func testFrenchStyle() {
+        let french = LengthStyle(decimalSeparator: ",", inchName: "po", footName: "pi")
+        XCTAssertEqual(LengthFormat.metric(2.345, style: french), "2,35 m")
+        XCTAssertEqual(LengthFormat.metric(0.864, style: french), "86,4 cm")
+        XCTAssertEqual(LengthFormat.centimetres(0.038, decimals: 1, style: french), "3,8 cm")
+        XCTAssertEqual(LengthFormat.inches(84 * 0.0254, style: french), "84 po")
+        XCTAssertEqual(LengthFormat.area(4.5, system: .metric, style: french), "4,50 m²")
+        XCTAssertEqual(LengthFormat.area(1, system: .imperial, style: french), "10,8 pi²")
+        XCTAssertEqual(LengthFormat.string(2.35, system: .imperial, style: french), "7′ 8½″")
+        XCTAssertEqual(LengthFormat.metric(-0.5, style: french), "-50,0 cm")
+    }
 }

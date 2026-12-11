@@ -54,6 +54,7 @@ def write_plist(name, value):
 
 write_plist("App-Info.plist", {
     "CFBundleDevelopmentRegion": "en",
+    "CFBundleLocalizations": ["en", "fr"],
     "CFBundleDisplayName": DISPLAY_NAME,
     "CFBundleExecutable": "$(EXECUTABLE_NAME)",
     "CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)",
@@ -88,11 +89,27 @@ resources = ["Sources/App/Assets.xcassets", "Configuration/PrivacyInfo.xcprivacy
 all_paths = swift_files + resources + ["Configuration/App-Info.plist"]
 
 file_types = {".swift": "sourcecode.swift", ".plist": "text.plist.xml", ".xcprivacy": "text.xml",
-              ".xcassets": "folder.assetcatalog"}
+              ".xcassets": "folder.assetcatalog", ".strings": "text.plist.strings",
+              ".stringsdict": "text.plist.stringsdict"}
 refs = {}
 for path in all_paths:
     refs[path] = add("file-" + path, "PBXFileReference", lastKnownFileType=file_types[pathlib.Path(path).suffix],
                      path=path, sourceTree="<group>")
+
+# Translations: Sources/App/Localization/<language>.lproj/ holds Localizable.strings, Localizable.stringsdict
+# (plurals) and InfoPlist.strings (permission texts). Each file name becomes one group with a copy per language.
+localization_dir = ROOT / "Sources/App/Localization"
+languages = sorted(p.stem for p in localization_dir.glob("*.lproj"))
+localized_names = sorted({f.name for p in localization_dir.glob("*.lproj") for f in p.iterdir() if f.is_file()})
+for name in localized_names:
+    children = []
+    for language in languages:
+        path = f"Sources/App/Localization/{language}.lproj/{name}"
+        if (ROOT / path).exists():
+            children.append(add("file-" + path, "PBXFileReference", lastKnownFileType=file_types[pathlib.Path(name).suffix],
+                                name=language, path=path, sourceTree="<group>"))
+    refs[name] = add("variant-" + name, "PBXVariantGroup", children=children, name=name, sourceTree="<group>")
+    resources.append(name)
 
 app_product = add("product-app", "PBXFileReference", explicitFileType="wrapper.application", includeInIndex=0,
                   path=f"{APP}.app", sourceTree="BUILT_PRODUCTS_DIR")
@@ -112,6 +129,7 @@ bundle_resources = phase("app-resources", "PBXResourcesBuildPhase", resources)
 project_settings = {
     "CLANG_ENABLE_MODULES": "YES", "CLANG_ENABLE_OBJC_ARC": "YES", "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
     "SDKROOT": "iphoneos", "SWIFT_VERSION": "5.0", "SWIFT_STRICT_CONCURRENCY": "minimal",
+    "SWIFT_EMIT_LOC_STRINGS": "YES",
     "ENABLE_USER_SCRIPT_SANDBOXING": "YES", "GCC_C_LANGUAGE_STANDARD": "gnu17",
 }
 
@@ -145,7 +163,7 @@ add("target-app", "PBXNativeTarget", buildConfigurationList=app_configs,
     productName=APP, productReference=app_product, productType="com.apple.product-type.application")
 add("project", "PBXProject", attributes={"LastUpgradeCheck": "1600", "TargetAttributes": {app_id: {"CreatedOnToolsVersion": "16.0"}}},
     buildConfigurationList=project_configs, compatibilityVersion="Xcode 14.0", developmentRegion="en",
-    hasScannedForEncodings=0, knownRegions=["en", "Base"], mainGroup=main_group, productRefGroup=products,
+    hasScannedForEncodings=0, knownRegions=sorted(set(languages) | {"en"}) + ["Base"], mainGroup=main_group, productRefGroup=products,
     projectDirPath="", projectRoot="", targets=[app_id])
 
 project = ROOT / f"{APP}.xcodeproj"

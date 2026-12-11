@@ -25,19 +25,31 @@ struct RootView: View {
         case saved
     }
 
-    @State private var tab: Tab = .measure
+    @State private var tab: Tab = ScreenshotScene.current?.tab ?? .measure
 
     var body: some View {
         TabView(selection: $tab) {
             MeasureScreen()
                 .tabItem { Label("Measure", systemImage: "ruler") }
                 .tag(Tab.measure)
-            WindowHelperScreen()
-                .tabItem { Label("Windows", systemImage: "curtains.closed") }
-                .tag(Tab.windows)
-            RoomsScreen()
-                .tabItem { Label("Rooms", systemImage: "square.split.bottomrightquarter") }
-                .tag(Tab.rooms)
+            Group {
+                if let scene = ScreenshotScene.current, scene.tab == .windows {
+                    ScreenshotWindowsView(scene: scene)
+                } else {
+                    WindowHelperScreen()
+                }
+            }
+            .tabItem { Label("Windows", systemImage: "curtains.closed") }
+            .tag(Tab.windows)
+            Group {
+                if ScreenshotScene.current == .rooms {
+                    NavigationStack { RoomDetailView(roomID: SampleData.livingRoom.id) }
+                } else {
+                    RoomsScreen()
+                }
+            }
+            .tabItem { Label("Rooms", systemImage: "square.split.bottomrightquarter") }
+            .tag(Tab.rooms)
             SavedScreen()
                 .tabItem { Label("Saved", systemImage: "tray.full") }
                 .tag(Tab.saved)

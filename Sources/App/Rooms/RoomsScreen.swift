@@ -73,7 +73,7 @@ struct RoomRow: View {
         if let estimate = room.plan.areaEstimate {
             parts.append(settings.area(estimate.value))
         }
-        parts.append("\(room.plan.walls.count) walls")
+        parts.append(String(localized: "\(room.plan.walls.count) walls"))
         parts.append(room.date.formatted(date: .abbreviated, time: .omitted))
         return parts.joined(separator: " · ")
     }
@@ -118,19 +118,19 @@ struct RoomDetailView: View {
 
             Section("Room") {
                 if let estimate = room.plan.areaEstimate {
-                    let areaTitle: String = estimate.isExact ? "Floor area" : "Floor area (rough)"
+                    let areaTitle = estimate.isExact ? String(localized: "Floor area") : String(localized: "Floor area (rough)")
                     LabeledContent(areaTitle, value: settings.bothAreas(estimate.value))
                 }
                 if let ceiling = room.plan.ceilingHeight {
                     LabeledContent("Ceiling height", value: settings.bothLengths(ceiling))
                 }
-                LabeledContent("Walls", value: "\(room.plan.walls.count), \(settings.length(room.plan.totalWallLength)) in total")
+                LabeledContent("Walls", value: String(localized: "\(room.plan.walls.count) walls, \(settings.length(room.plan.totalWallLength)) in total"))
             }
 
             Section("Walls") {
                 ForEach(Array(room.plan.walls.enumerated()), id: \.element.id) { item in
                     LabeledContent("Wall \(item.offset + 1)",
-                                   value: "\(settings.length(item.element.length)) long, \(settings.length(item.element.height)) high")
+                                   value: String(localized: "\(settings.length(item.element.length)) long, \(settings.length(item.element.height)) high"))
                 }
             }
 
@@ -172,7 +172,7 @@ struct RoomDetailView: View {
             if !room.plan.objects.isEmpty {
                 Section("Furniture and fixtures") {
                     ForEach(room.plan.objects) { object in
-                        LabeledContent(object.name, value: "\(settings.length(object.size.x)) × \(settings.length(object.size.y))")
+                        LabeledContent(object.localizedName, value: "\(settings.length(object.size.x)) × \(settings.length(object.size.y))")
                     }
                 }
             }
@@ -233,13 +233,14 @@ struct RoomDetailView: View {
 
     private func makePDF(_ room: RoomRecord) -> URL? {
         let safeName = room.name.replacingOccurrences(of: "/", with: "-")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(safeName) floor plan.pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(String(localized: "\(safeName) floor plan") + ".pdf")
         var details = [room.date.formatted(date: .long, time: .shortened)]
         if let estimate = room.plan.areaEstimate {
-            details.append("Floor area\(estimate.isExact ? "" : " (rough)"): \(settings.bothAreas(estimate.value))")
+            let title = estimate.isExact ? String(localized: "Floor area") : String(localized: "Floor area (rough)")
+            details.append("\(title): \(settings.bothAreas(estimate.value))")
         }
         if let ceiling = room.plan.ceilingHeight {
-            details.append("Ceiling height: \(settings.bothLengths(ceiling))")
+            details.append(String(localized: "Ceiling height") + ": " + settings.bothLengths(ceiling))
         }
         do {
             try FloorPlanPDF.write(plan: room.plan, title: room.name, details: details, formatLength: settings.length, to: url)

@@ -29,19 +29,19 @@ struct CurtainResultsSections: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.accent)
                         .textCase(.uppercase)
-                    Text("\(LengthFormat.inches(best.lengthMetres)) long (\(LengthFormat.centimetres(best.lengthMetres)))")
+                    Text("\(settings.inches(best.lengthMetres)) long (\(settings.centimetres(best.lengthMetres)))")
                         .font(.title3.weight(.bold))
                     Text("Put the top of the rod \(settings.productSize(best.rodTop)) from the floor, \(settings.length(best.rodTop - measurements.frameTopHeight)) above the frame. The curtains will end \(settings.hemDescription(best.hemHeight)).")
                         .font(.callout)
                 }
                 .padding(.vertical, 4)
             } else {
-                Text("None of the usual lengths fit this window. You'd need curtains about \(LengthFormat.inches(LengthFormat.metres(fromInches: plan.idealLengthInches), fraction: 2)) long, or a longer pair taken up.")
+                Text("None of the usual lengths fit this window. You'd need curtains about \(settings.inches(LengthFormat.metres(fromInches: plan.idealLengthInches), fraction: 2)) long, or a longer pair taken up.")
             }
         } header: {
             Text("Curtain length")
         } footer: {
-            Text("With the rod where you planned it (\(settings.length(plan.plannedRodTop)) up), the exact length would be \(LengthFormat.inches(LengthFormat.metres(fromInches: plan.idealLengthInches), fraction: 4)).")
+            Text("With the rod where you planned it (\(settings.length(plan.plannedRodTop)) up), the exact length would be \(settings.inches(LengthFormat.metres(fromInches: plan.idealLengthInches), fraction: 4)).")
         }
 
         Section("All lengths") {
@@ -63,9 +63,9 @@ struct CurtainResultsSections: View {
         Section("Curtain rod") {
             LabeledContent("Rod length", value: settings.productSize(plan.rodLength))
             if let range = plan.rodRangeInches {
-                LabeledContent("Adjustable rod to buy", value: "\(range.lowerBound)–\(range.upperBound) in")
+                LabeledContent("Adjustable rod to buy", value: "\(range.lowerBound)–\(range.upperBound) \(settings.lengthStyle.inchName)")
             }
-            LabeledContent("Top of rod", value: "\(settings.productSize(plan.plannedRodTop)) up")
+            LabeledContent("Top of rod", value: String(localized: "\(settings.productSize(plan.plannedRodTop)) up"))
             if plan.needsCenterSupport {
                 Label("Get a rod with a centre support bracket so it doesn't sag in the middle.", systemImage: "info.circle")
                     .font(.callout)
@@ -87,13 +87,13 @@ struct CurtainResultsSections: View {
     private func text(for warning: CurtainWarning) -> String {
         switch warning {
         case .needsSillHeight:
-            return "Add the sill height to plan this style. The sizes below are for floor length for now."
+            return String(localized: "Add the sill height to plan this style. The sizes below are for floor length for now.")
         case .heaterRaisedHem(let height):
-            return "Curtains shouldn't hang over an electric baseboard heater, so these end \(settings.length(height)) up, 30 cm above the heater."
+            return String(localized: "Curtains shouldn't hang over an electric baseboard heater, so these end \(settings.length(height)) up, 30 cm above the heater.")
         case .rodLimitedByCeiling(let maxRodTop):
-            return "The ceiling leaves room for the top of the rod up to \(settings.length(maxRodTop)) from the floor."
+            return String(localized: "The ceiling leaves room for the top of the rod up to \(settings.length(maxRodTop)) from the floor.")
         case .noRoomAboveFrame:
-            return "There's no room above the frame for a rod. Check the ceiling height."
+            return String(localized: "There's no room above the frame for a rod. Check the ceiling height.")
         }
     }
 }
@@ -111,7 +111,7 @@ struct LengthOptionRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(LengthFormat.inches(option.lengthMetres)) (\(LengthFormat.centimetres(option.lengthMetres)))")
+                Text("\(settings.inches(option.lengthMetres)) (\(settings.centimetres(option.lengthMetres)))")
                     .font(.body.weight(.semibold))
                 Text(detail)
                     .font(.caption)
@@ -127,12 +127,14 @@ struct LengthOptionRow: View {
         switch option.fit {
         case .best, .good:
             let above = option.rodTop - frameTop
-            let rod = above < 0.005 ? "rod top level with the frame" : "rod top \(settings.length(above)) above the frame"
-            return "With the \(rod), ends \(settings.hemDescription(option.hemHeight))."
+            if above < 0.005 {
+                return String(localized: "With the rod top level with the frame, ends \(settings.hemDescription(option.hemHeight)).")
+            }
+            return String(localized: "With the rod top \(settings.length(above)) above the frame, ends \(settings.hemDescription(option.hemHeight)).")
         case .tooShort:
-            return "Too short: even with the rod at the frame, ends \(settings.hemDescription(option.hemHeight))."
+            return String(localized: "Too short: even with the rod at the frame, ends \(settings.hemDescription(option.hemHeight)).")
         case .tooLong:
-            return "Too long: even with the rod as high as it can go, ends \(settings.hemDescription(option.hemHeight))."
+            return String(localized: "Too long: even with the rod as high as it can go, ends \(settings.hemDescription(option.hemHeight)).")
         }
     }
 }
@@ -145,7 +147,7 @@ struct WidthOptionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Int(option.panelWidthInches)) in panels × \(option.panels)")
                     .font(.body.weight(.semibold))
-                Text("\(option.packs) \(option.packs == 1 ? "pack" : "packs") of 2 · \(String(format: "%.1f", option.fullness))× fullness")
+                Text(String(localized: "\(option.packs) packs of 2") + " · " + String(localized: "\(option.fullness.decimal(1))× fullness"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -173,10 +175,10 @@ struct FitBadge: View {
 
     private var title: String {
         switch fit {
-        case .best: return "Best"
-        case .good: return "Fits"
-        case .tooShort: return "Too short"
-        case .tooLong: return "Too long"
+        case .best: return String(localized: "Best")
+        case .good: return String(localized: "Fits")
+        case .tooShort: return String(localized: "Too short")
+        case .tooLong: return String(localized: "Too long")
         }
     }
 

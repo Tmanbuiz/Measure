@@ -13,26 +13,26 @@ enum WindowTarget: String, Identifiable {
 
     var title: String {
         switch self {
-        case .width: return "Frame width"
-        case .top: return "Top of frame"
-        case .sill: return "Sill height"
-        case .ceiling: return "Ceiling height"
-        case .heater: return "Top of heater"
+        case .width: return String(localized: "Frame width")
+        case .top: return String(localized: "Top of frame")
+        case .sill: return String(localized: "Sill height")
+        case .ceiling: return String(localized: "Ceiling height")
+        case .heater: return String(localized: "Top of heater")
         }
     }
 
     var instruction: String {
         switch self {
         case .width:
-            return "Aim at the outside edge of the frame on one side and tap +. Then aim at the outside edge on the other side and tap + again."
+            return String(localized: "Aim at the outside edge of the frame on one side and tap +. Then aim at the outside edge on the other side and tap + again.")
         case .top:
-            return "Show the floor to the camera for a moment. Then aim at the top edge of the frame and tap +."
+            return String(localized: "Show the floor to the camera for a moment. Then aim at the top edge of the frame and tap +.")
         case .sill:
-            return "Show the floor to the camera for a moment. Then aim at the bottom edge of the frame and tap +."
+            return String(localized: "Show the floor to the camera for a moment. Then aim at the bottom edge of the frame and tap +.")
         case .ceiling:
-            return "Show the floor to the camera for a moment. Then aim at the ceiling above the window and tap +."
+            return String(localized: "Show the floor to the camera for a moment. Then aim at the ceiling above the window and tap +.")
         case .heater:
-            return "Show the floor to the camera for a moment. Then aim at the top of the heater and tap +."
+            return String(localized: "Show the floor to the camera for a moment. Then aim at the top of the heater and tap +.")
         }
     }
 
@@ -105,21 +105,21 @@ struct WindowHelperForm: View {
                 }
             }
             Section {
-                LengthInputRow(title: "Frame width", hint: "Outside edge to outside edge of the frame or trim.", value: $frameWidth) {
+                LengthInputRow(title: WindowTarget.width.title, hint: String(localized: "Outside edge to outside edge of the frame or trim."), value: $frameWidth) {
                     target = .width
                 }
-                LengthInputRow(title: "Top of frame", hint: "From the floor to the top of the frame.", value: $frameTop) {
+                LengthInputRow(title: WindowTarget.top.title, hint: String(localized: "From the floor to the top of the frame."), value: $frameTop) {
                     target = .top
                 }
-                LengthInputRow(title: "Sill height", hint: "From the floor to the bottom of the frame. Needed for sill-length curtains.", value: $sill) {
+                LengthInputRow(title: WindowTarget.sill.title, hint: String(localized: "From the floor to the bottom of the frame. Needed for sill-length curtains."), value: $sill) {
                     target = .sill
                 }
-                LengthInputRow(title: "Ceiling height", hint: "Optional. Keeps the rod below the ceiling.", value: $ceiling) {
+                LengthInputRow(title: WindowTarget.ceiling.title, hint: String(localized: "Optional. Keeps the rod below the ceiling."), value: $ceiling) {
                     target = .ceiling
                 }
                 Toggle("Electric baseboard heater under the window", isOn: $hasHeater)
                 if hasHeater {
-                    LengthInputRow(title: "Top of heater", hint: "From the floor to the top of the heater.", value: $heaterTop) {
+                    LengthInputRow(title: WindowTarget.heater.title, hint: String(localized: "From the floor to the top of the heater."), value: $heaterTop) {
                         target = .heater
                     }
                 }
@@ -132,12 +132,12 @@ struct WindowHelperForm: View {
             Section("Curtains") {
                 Picker("Style", selection: $preferences.style) {
                     ForEach(CurtainStyle.allCases) { style in
-                        Text(style.title).tag(style)
+                        Text(style.localizedTitle).tag(style)
                     }
                 }
                 Picker("Hangs by", selection: $preferences.heading) {
                     ForEach(CurtainHeading.allCases) { heading in
-                        Text(heading.title).tag(heading)
+                        Text(heading.localizedTitle).tag(heading)
                     }
                 }
                 Picker("Fullness", selection: $preferences.fullness) {
@@ -194,7 +194,7 @@ struct WindowHelperForm: View {
             Button("Save") { saveWindow() }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Saved", isPresented: $savedMessage) {
+        .alert("Window saved", isPresented: $savedMessage) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("You'll find it under Saved.")
@@ -238,7 +238,7 @@ struct WindowHelperForm: View {
     private func saveWindow() {
         guard let measurements else { return }
         let trimmed = windowName.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.save(window: SavedWindow(name: trimmed.isEmpty ? "Window" : trimmed, measurements: measurements,
+        store.save(window: SavedWindow(name: trimmed.isEmpty ? String(localized: "Window") : trimmed, measurements: measurements,
                                        preferences: preferences))
         settings.success()
         savedMessage = true
@@ -281,7 +281,7 @@ struct LengthInputRow: View {
                             .font(.title3)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(String(localized: "Measure \(title.lowercased()) with the camera"))
+                    .accessibilityLabel(String(localized: "Measure with the camera: \(title)"))
                 }
             }
             Text(hint)
@@ -295,7 +295,7 @@ struct LengthInputRow: View {
         }
     }
 
-    private var unitName: String { settings.unitSystem == .metric ? "cm" : "in" }
+    private var unitName: String { settings.unitSystem == .metric ? "cm" : settings.lengthStyle.inchName }
 
     /// The value in centimetres or inches while typing; stored in metres.
     private var displayValue: Binding<Double?> {
@@ -310,9 +310,9 @@ struct LengthInputRow: View {
 extension AppSettings {
     /// Where the bottom of a curtain ends, in words.
     func hemDescription(_ height: Double) -> String {
-        if height < -0.004 { return "lying \(length(-height)) on the floor" }
-        if height < 0.015 { return "just above the floor" }
-        return "\(length(height)) above the floor"
+        if height < -0.004 { return String(localized: "lying \(length(-height)) on the floor") }
+        if height < 0.015 { return String(localized: "just above the floor") }
+        return String(localized: "\(length(height)) above the floor")
     }
 }
 
