@@ -33,15 +33,20 @@ def run(*args, check=True):
 def capture(path):
     """Screenshot once the screen has settled: two captures in a row the same, and not a blank launch screen."""
     previous = None
-    for _ in range(10):
+    for _ in range(7):
         run("xcrun", "simctl", "io", device, "screenshot", "--type=png", str(path))
         data = path.read_bytes()
-        if data == previous and len(data) > BLANK_BYTES:
+        if len(data) > BLANK_BYTES and data == previous:
             print(f"Saved {path.name}")
             return
         previous = data
         time.sleep(2)
-    print(f"::warning title=Screenshot not settled::{path.name} kept changing or stayed blank")
+    # Never publish screenshots that were blank or had not finished rendering.
+    if len(previous or b"") < BLANK_BYTES:
+        print(f"::error title=Blank screenshot::{path.name} is too small to represent the rendered app")
+    else:
+        print(f"::error title=Unsettled screenshot::{path.name} changed for every capture")
+    raise SystemExit(1)
 
 
 # The App Store needs 6.9-inch screenshots (1320 x 2868); the newest Pro Max has that screen.

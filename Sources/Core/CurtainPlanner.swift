@@ -266,7 +266,9 @@ public enum CurtainPlanner {
         let panelsNeeded = evenPanels(needed: window.frameWidth * preferences.fullness, panelWidth: panelWidth)
         let packsNeeded = Int((Double(panelsNeeded) / Double(perPack)).rounded(.up))
 
-        let options = (1...4).map { packs -> PackOption in
+        // Always include the recommended number of packs, even when it exceeds four.
+        let displayPacks = Array(1...min(4, max(1, packsNeeded))) + (packsNeeded > 4 ? [packsNeeded] : [])
+        let options = displayPacks.map { packs -> PackOption in
             let panels = packs * perPack
             let total = Double(panels) * panelWidth
             return PackOption(packs: packs, panels: panels, fullness: total / max(window.frameWidth, 0.01),

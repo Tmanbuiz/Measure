@@ -89,7 +89,7 @@ struct CurtainResultsSections: View {
         case .needsSillHeight:
             return String(localized: "Add the sill height to plan this style. The sizes below are for floor length for now.")
         case .heaterRaisedHem(let height):
-            return String(localized: "Curtains shouldn't hang over an electric baseboard heater, so these end \(settings.length(height)) up, 30 cm above the heater.")
+            return String(localized: "The plan places the curtain hem \(settings.length(height)) above the floor as a precaution. The 30 cm buffer is only a planning guide; follow your heater manufacturer's minimum fabric clearances and local safety requirements.")
         case .rodLimitedByCeiling(let maxRodTop):
             return String(localized: "The ceiling leaves room for the top of the rod up to \(settings.length(maxRodTop)) from the floor.")
         case .noRoomAboveFrame:

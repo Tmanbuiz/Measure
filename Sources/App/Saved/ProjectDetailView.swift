@@ -12,8 +12,12 @@ struct ProjectDetailView: View {
             List {
                 Section {
                     if store.activeProjectID == projectID {
-                        Label("New work will be saved here", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("New work will be saved here", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(Theme.accent)
+                            Button("Stop using this project for new work") { store.selectProject(nil) }
+                                .font(.footnote)
+                        }
                     } else {
                         Button {
                             store.selectProject(projectID)

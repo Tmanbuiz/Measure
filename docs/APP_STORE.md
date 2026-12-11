@@ -20,9 +20,9 @@ The app is in English and French (Canada). In App Store Connect, keep **English 
 
 ## Screenshots
 
-Every build publishes 6.9-inch iPhone screenshots (1320 × 2868) in English and French to the **App Store screenshots** release: https://github.com/Tmanbuiz/Measure/releases/tag/screenshots
+Successful builds on main publish 6.9-inch iPhone screenshots (1320 × 2868) in English and French to the **App Store screenshots** release: https://github.com/Tmanbuiz/Measure/releases/tag/screenshots
 
-They show the window helper, curtain results, listing check, a room's floor plan, saved items and the tutorial, with sample data. The camera screens (tape measure, Will it fit?) can't run in the simulator, so take those on the iPhone. Screenshots from an iPhone 17 Pro (1206 × 2622) have almost the same shape, so they can be enlarged to 1320 × 2868 for the 6.9-inch slot.
+They show the Home dashboard, window helper, curtain results, listing check, a room's floor plan, saved items and the tutorial, with sample data. The camera screens (tape measure, Will it fit?) can't run in the simulator, so take those on the iPhone. Screenshots from an iPhone 17 Pro (1206 × 2622) have almost the same shape, so they can be enlarged to 1320 × 2868 for the 6.9-inch slot.
 
 ## Category and age rating
 

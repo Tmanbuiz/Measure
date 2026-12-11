@@ -327,6 +327,11 @@ struct SavedWindowView: View {
             }
             CurtainResultsSections(measurements: window.measurements, preferences: window.preferences)
             Section {
+                NavigationLink {
+                    WindowHelperForm(savedWindow: window)
+                } label: {
+                    Label("Edit window measurements and style", systemImage: "pencil")
+                }
                 if let windowPDF {
                     ShareLink(item: windowPDF) {
                         Label("Share window shopping plan (PDF)", systemImage: "doc.richtext")

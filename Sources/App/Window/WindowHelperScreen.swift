@@ -66,12 +66,20 @@ struct WindowHelperForm: View {
     @State private var savedMessage = false
     @State private var step = 0
     @State private var scannedNote: String?
+    private let editingWindow: SavedWindow?
 
-    init(initial: WindowMeasurements? = nil, sourceName: String? = nil) {
-        _frameWidth = State(initialValue: initial?.frameWidth)
-        _frameTop = State(initialValue: initial?.frameTopHeight)
-        _sill = State(initialValue: initial?.sillHeight)
-        _ceiling = State(initialValue: initial?.ceilingHeight)
+    init(initial: WindowMeasurements? = nil, sourceName: String? = nil, savedWindow: SavedWindow? = nil) {
+        editingWindow = savedWindow
+        let original = savedWindow?.measurements ?? initial
+        _frameWidth = State(initialValue: original?.frameWidth)
+        _frameTop = State(initialValue: original?.frameTopHeight)
+        _sill = State(initialValue: original?.sillHeight)
+        _ceiling = State(initialValue: original?.ceilingHeight)
+        _hasHeater = State(initialValue: original?.heaterTopHeight != nil)
+        _heaterTop = State(initialValue: original?.heaterTopHeight ?? 0.25)
+        _preferences = State(initialValue: savedWindow?.preferences ?? CurtainPreferences())
+        _windowName = State(initialValue: savedWindow?.name ?? "")
+        _step = State(initialValue: savedWindow == nil ? 0 : 2)
         _scannedNote = State(initialValue: sourceName)
     }
 
@@ -114,6 +122,9 @@ struct WindowHelperForm: View {
                 .padding(.vertical, 6)
             }
             if step == 0 {
+            Section {
+                WindowMeasurementGuide()
+            }
             if let scannedNote {
                 Section {
                     Label {
@@ -203,10 +214,11 @@ struct WindowHelperForm: View {
                         Label("Check a product listing", systemImage: "tag")
                     }
                     Button {
-                        windowName = ""
+                        if editingWindow == nil { windowName = "" }
                         showSave = true
                     } label: {
-                        Label("Save this window", systemImage: "square.and.arrow.down")
+                        Label(editingWindow == nil ? "Save this window" : "Update this window",
+                              systemImage: "square.and.arrow.down")
                     }
                 }
             } else {
@@ -298,8 +310,12 @@ struct WindowHelperForm: View {
     private func saveWindow() {
         guard let measurements else { return }
         let trimmed = windowName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if store.save(window: SavedWindow(name: trimmed.isEmpty ? String(localized: "Window") : trimmed,
-                                          measurements: measurements, preferences: preferences)) {
+        let updated = SavedWindow(id: editingWindow?.id ?? UUID(),
+                                  date: editingWindow?.date ?? Date(),
+                                  name: trimmed.isEmpty ? String(localized: "Window") : trimmed,
+                                  measurements: measurements, preferences: preferences,
+                                  projectID: editingWindow?.projectID)
+        if store.save(window: updated) {
             settings.success()
             savedMessage = true
         }

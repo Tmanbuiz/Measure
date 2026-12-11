@@ -127,7 +127,9 @@ final class AppStore: ObservableObject {
     @discardableResult
     func save(window: SavedWindow) -> Bool {
         var tagged = window
-        if tagged.projectID == nil { tagged.projectID = activeProjectID }
+        if tagged.projectID == nil && !windows.contains(where: { $0.id == tagged.id }) {
+            tagged.projectID = activeProjectID
+        }
         let original = windows
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
             windows[index] = tagged
