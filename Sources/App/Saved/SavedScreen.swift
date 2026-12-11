@@ -189,6 +189,7 @@ struct MeasurementDetailView: View {
     let recordID: UUID
     @State private var renaming = false
     @State private var newTitle = ""
+    @State private var measurementPDF: URL?
 
     init(recordID: UUID) {
         self.recordID = recordID
@@ -256,6 +257,11 @@ struct MeasurementDetailView: View {
                         Label("Share the photo", systemImage: "photo")
                     }
                 }
+                if let measurementPDF {
+                    ShareLink(item: measurementPDF) {
+                        Label("Share measurement report (PDF)", systemImage: "doc.richtext")
+                    }
+                }
                 ShareLink(item: shareText(record)) {
                     Label("Share as text", systemImage: "square.and.arrow.up")
                 }
@@ -263,6 +269,10 @@ struct MeasurementDetailView: View {
         }
         .navigationTitle(record.title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: record.id) {
+            measurementPDF = MeasureReport.measurement(record, settings: settings,
+                                                       photo: record.photoFile.flatMap(store.photo(named:)))
+        }
         .toolbar {
             Button("Rename") {
                 newTitle = record.title
@@ -291,6 +301,7 @@ struct MeasurementDetailView: View {
 /// A saved window with its curtain, rod and blind sizes.
 struct SavedWindowView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var windowPDF: URL?
     let window: SavedWindow
 
     init(window: SavedWindow) {
@@ -315,6 +326,11 @@ struct SavedWindowView: View {
             }
             CurtainResultsSections(measurements: window.measurements, preferences: window.preferences)
             Section {
+                if let windowPDF {
+                    ShareLink(item: windowPDF) {
+                        Label("Share window shopping plan (PDF)", systemImage: "doc.richtext")
+                    }
+                }
                 NavigationLink {
                     ListingCheckView(measurements: window.measurements, preferences: window.preferences)
                 } label: {
@@ -324,5 +340,8 @@ struct SavedWindowView: View {
         }
         .navigationTitle(window.name)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: window.id) {
+            windowPDF = MeasureReport.window(window, settings: settings)
+        }
     }
 }
