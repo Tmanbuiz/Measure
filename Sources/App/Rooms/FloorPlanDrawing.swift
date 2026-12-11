@@ -38,7 +38,7 @@ struct FloorPlanView: View {
 
     var body: some View {
         Canvas { context, size in
-            let padding: Double = showLabels ? 36 : 6
+            let padding: Double = showLabels ? 56 : 6
             let layout = PlanLayout(plan: plan, width: Double(size.width), height: Double(size.height), padding: padding)
             func point(_ p: Vec2) -> CGPoint {
                 let mapped = layout.map(p)
@@ -70,16 +70,13 @@ struct FloorPlanView: View {
             guard showLabels, let box = plan.bounds else { return }
             let centre = point(Vec2((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2))
             for wall in plan.walls where wall.length >= 0.3 {
-                let middle = point(wall.midpoint)
-                var dx = middle.x - centre.x
-                var dy = middle.y - centre.y
-                let distance = max(hypot(dx, dy), 0.001)
-                dx /= distance
-                dy /= distance
-                let label = Text(formatLength(wall.length))
+                let label = context.resolve(Text(formatLength(wall.length))
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                context.draw(label, at: CGPoint(x: middle.x + dx * 16, y: middle.y + dy * 16))
+                    .foregroundStyle(.secondary))
+                let size = label.measure(in: CGSize(width: 240, height: 60))
+                let position = WallLabel.position(start: point(wall.start), end: point(wall.end), centre: centre,
+                                                  labelSize: size, gap: 8)
+                context.draw(label, at: position)
             }
         }
         .accessibilityElement()
@@ -155,15 +152,11 @@ enum FloorPlanPDF {
             if let box = plan.bounds {
                 let centre = point(Vec2((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2))
                 for wall in plan.walls where wall.length >= 0.3 {
-                    let middle = point(wall.midpoint)
-                    var dx = middle.x - centre.x
-                    var dy = middle.y - centre.y
-                    let distance = max(hypot(dx, dy), 0.001)
-                    dx /= distance
-                    dy /= distance
                     let text = formatLength(wall.length) as NSString
                     let size = text.size(withAttributes: labelAttributes)
-                    text.draw(at: CGPoint(x: middle.x + dx * 16 - size.width / 2, y: middle.y + dy * 16 - size.height / 2),
+                    let middle = WallLabel.position(start: point(wall.start), end: point(wall.end), centre: centre,
+                                                    labelSize: size, gap: 6)
+                    text.draw(at: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2),
                               withAttributes: labelAttributes)
                 }
             }
@@ -186,5 +179,22 @@ enum FloorPlanPDF {
                 .foregroundColor: UIColor.gray
             ])
         }
+    }
+}
+
+/// Where to put a wall's length label: just outside the wall, on the side away from the middle of the room,
+/// far enough out that the text doesn't cross the wall.
+enum WallLabel {
+    static func position(start: CGPoint, end: CGPoint, centre: CGPoint, labelSize: CGSize, gap: CGFloat) -> CGPoint {
+        let middle = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+        let length = max(hypot(end.x - start.x, end.y - start.y), 0.001)
+        var normalX = -(end.y - start.y) / length
+        var normalY = (end.x - start.x) / length
+        if normalX * (middle.x - centre.x) + normalY * (middle.y - centre.y) < 0 {
+            normalX = -normalX
+            normalY = -normalY
+        }
+        let distance = gap + abs(normalX) * labelSize.width / 2 + abs(normalY) * labelSize.height / 2
+        return CGPoint(x: middle.x + normalX * distance, y: middle.y + normalY * distance)
     }
 }
