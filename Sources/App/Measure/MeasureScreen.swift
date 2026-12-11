@@ -384,7 +384,7 @@ struct ReadingCard: View {
                                 caption: reading.caption)
                 }
                 if let plusMinus = reading.plusMinus {
-                    Text("± \(settings.length(plusMinus)) between readings")
+                    Text("Repeat variation: ± \(settings.length(plusMinus)) (not accuracy)")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(plusMinus <= 0.005 ? Color.green : Color.orange)
                 }

@@ -121,7 +121,7 @@ public struct FloorPlan: Codable, Equatable {
 
     /// The scanned floor area, or the size of the box around the walls when the floor wasn't found.
     public var areaEstimate: (value: Double, isExact: Bool)? {
-        if let floorArea, floorArea > 0 { return (floorArea, true) }
+        if let floorArea, floorArea > 0 { return (floorArea, false) } // RoomPlan estimates are not exact
         guard let box = bounds, box.width > 0, box.height > 0 else { return nil }
         return (box.width * box.height, false)
     }

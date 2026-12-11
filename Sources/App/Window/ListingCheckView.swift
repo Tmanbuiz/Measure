@@ -32,8 +32,17 @@ struct ListingCheckView: View {
                             width = size.panelWidthInches
                             length = size.panelLengthInches
                             panelsPerPack = size.panelsPerPack
+                        } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            // Clear the previous listing so it cannot masquerade as a match for this product.
+                            width = nil
+                            length = nil
                         }
                     }
+                if !pasted.isEmpty && ListingSize.parse(pasted) == nil {
+                    Label("Could not read the listing sizes. Enter dimensions below.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
                 PasteButton(payloadType: String.self) { strings in
                     let text = strings.first ?? ""
                     DispatchQueue.main.async { pasted = text }
@@ -41,7 +50,7 @@ struct ListingCheckView: View {
             } header: {
                 Text("From the listing")
             } footer: {
-                Text("Or type the numbers below. Sizes in listings are usually per panel, in inches.")
+                Text("Metric and imperial listings are supported. Check whether sizes are per panel or per pair; manual sizes below are in inches.")
             }
 
             Section("Size") {

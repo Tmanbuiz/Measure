@@ -38,7 +38,7 @@ final class FloorPlanTests: XCTestCase {
         XCTAssertFalse(estimate.isExact)
         plan.floorArea = 11.6
         XCTAssertEqual(try XCTUnwrap(plan.areaEstimate).value, 11.6, accuracy: 1e-9)
-        XCTAssertTrue(try XCTUnwrap(plan.areaEstimate).isExact)
+        XCTAssertFalse(try XCTUnwrap(plan.areaEstimate).isExact)
     }
 
     func testLayoutKeepsThePlanInsideThePadding() throws {

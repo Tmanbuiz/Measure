@@ -364,16 +364,29 @@ public enum CurtainPlanner {
 }
 
 extension ListingSize {
-    /// Reads a size copied from a product listing, such as "42W x 84L inch (2 Panels)" or "52 x 90 in".
-    /// The first number is the panel width and the second the length, in inches. Returns nil if no size is found.
+    /// Supports labelled mm/cm/inches. Unlabelled retailer sizes default to inches.
+    /// Store everything as inches to preserve CurtainPlanner's calculation contract.
     public static func parse(_ text: String) -> ListingSize? {
-        let sizePattern = #"(\d+(?:\.\d+)?)\s*(?:"|in(?:ch(?:es)?)?)?\s*W?\s*[x×X*]\s*(\d+(?:\.\d+)?)"#
-        guard let size = firstMatch(sizePattern, in: text), size.count == 2,
-              let width = Double(size[0]), let length = Double(size[1]), width > 0, length > 0 else { return nil }
-        var panels = 2
-        if let count = firstMatch(#"(\d+)\s*(?:-\s*)?(?:panels?|pcs|pieces)"#, in: text)?.first, let value = Int(count), value > 0 {
-            panels = value
+        let pattern = #"([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|inches|inch|in|")?\s*(?:w(?:idth)?)?\s*[x×X*]\s*([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|inches|inch|in|")?\s*(?:l(?:ength)?)?\s*(mm|cm|inches|inch|in|")?"#
+        guard let parts = firstMatch(pattern, in: text), parts.count == 6,
+              let rawWidth = Double(parts[0].replacingOccurrences(of: ",", with: ".")),
+              let rawLength = Double(parts[2].replacingOccurrences(of: ",", with: ".")) else { return nil }
+        let widthUnit = parts[1].isEmpty ? (parts[3].isEmpty ? parts[4] : parts[3]) : parts[1]
+        let lengthUnit = parts[3].isEmpty ? (parts[4].isEmpty ? parts[1] : parts[4]) : parts[3]
+        func inches(_ value: Double, unit: String) -> Double {
+            switch unit.lowercased() {
+            case "mm": return value / 25.4
+            case "cm": return value / 2.54
+            default: return value
+            }
         }
+        let width = inches(rawWidth, unit: widthUnit)
+        let length = inches(rawLength, unit: lengthUnit)
+        guard width.isFinite, length.isFinite, width >= 1, length >= 1,
+              width <= 400, length <= 400 else { return nil }
+        let count = firstMatch(#"([0-9]+)\s*(?:-\s*)?(?:panels?|pcs|pieces)"#, in: text)?.first
+        let panels = count.flatMap(Int.init) ?? 2
+        guard (1...40).contains(panels) else { return nil }
         return ListingSize(panelWidthInches: width, panelLengthInches: length, panelsPerPack: panels)
     }
 
@@ -381,11 +394,9 @@ extension ListingSize {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range) else { return nil }
-        var groups: [String] = []
-        for index in 1..<match.numberOfRanges {
-            guard let groupRange = Range(match.range(at: index), in: text) else { return nil }
-            groups.append(String(text[groupRange]))
+        return (1..<match.numberOfRanges).map { index in
+            guard let capture = Range(match.range(at: index), in: text) else { return "" }
+            return String(text[capture])
         }
-        return groups
     }
 }
