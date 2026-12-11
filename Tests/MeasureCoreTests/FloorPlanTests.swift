@@ -70,3 +70,30 @@ final class FloorPlanTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(FloorPlan.self, from: data), plan)
     }
 }
+
+final class FloorPlanWindowTests: XCTestCase {
+    func testWindowHeightsAboveTheFloor() throws {
+        let window = PlanBuilder.segment(center: Vec2(1, 0), direction: Vec2(1, 0), length: 1.2, kind: .window,
+                                         height: 1.4, bottom: 0.9)
+        let plan = FloorPlan(segments: [window])
+        let found = try XCTUnwrap(plan.windows.first)
+        XCTAssertEqual(found.bottom ?? 0, 0.9, accuracy: 1e-9)
+        XCTAssertEqual(found.top ?? 0, 2.3, accuracy: 1e-9)
+    }
+
+    func testOlderSavedScansStillLoad() throws {
+        // Saved before windows kept their height above the floor.
+        let json = #"{"segments":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","start":{"x":0,"y":0},"end":{"x":1,"y":0},"kind":"window","height":1.2}],"objects":[]}"#
+        let plan = try JSONDecoder().decode(FloorPlan.self, from: Data(json.utf8))
+        XCTAssertNil(plan.windows.first?.bottom)
+        XCTAssertNil(plan.windows.first?.top)
+    }
+
+    func testOlderSavedMeasurementsStillLoad() throws {
+        let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","date":0,"title":"Window","kind":"distance","value":1.96}"#
+        let record = try JSONDecoder().decode(MeasurementRecord.self, from: Data(json.utf8))
+        XCTAssertNil(record.samples)
+        XCTAssertNil(record.spread)
+        XCTAssertEqual(record.value, 1.96, accuracy: 1e-9)
+    }
+}

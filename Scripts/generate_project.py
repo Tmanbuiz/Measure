@@ -65,6 +65,7 @@ write_plist("App-Info.plist", {
     "ITSAppUsesNonExemptEncryption": False,
     "LSRequiresIPhoneOS": True,
     "NSCameraUsageDescription": "WianTribe Measure uses the camera and LiDAR sensor to measure lengths, windows and rooms. Nothing leaves your iPhone.",
+    "NSPhotoLibraryAddUsageDescription": "Lets you save photos of your measurements to your photo library.",
     "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": False},
     "UILaunchScreen": {},
     "UIRequiredDeviceCapabilities": ["arkit"],

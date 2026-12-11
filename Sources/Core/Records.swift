@@ -38,10 +38,14 @@ public struct MeasurementRecord: Codable, Equatable, Identifiable {
     public var perimeter: Double?
     /// Photo file name in the app's Photos folder.
     public var photoFile: String?
+    /// When the value is the average of repeated readings: how many, and the ± between them.
+    public var samples: Int?
+    public var spread: Double?
 
     public init(id: UUID = UUID(), date: Date = Date(), title: String, kind: MeasurementKind, value: Double,
                 horizontal: Double? = nil, vertical: Double? = nil, angleFromLevel: Double? = nil,
-                aboveFloor: Double? = nil, perimeter: Double? = nil, photoFile: String? = nil) {
+                aboveFloor: Double? = nil, perimeter: Double? = nil, photoFile: String? = nil,
+                samples: Int? = nil, spread: Double? = nil) {
         self.id = id
         self.date = date
         self.title = title
@@ -53,6 +57,8 @@ public struct MeasurementRecord: Codable, Equatable, Identifiable {
         self.aboveFloor = aboveFloor
         self.perimeter = perimeter
         self.photoFile = photoFile
+        self.samples = samples
+        self.spread = spread
     }
 }
 

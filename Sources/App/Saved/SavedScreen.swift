@@ -104,7 +104,11 @@ struct MeasurementRow: View {
     }
 
     private var valueText: String {
-        record.kind == .area ? settings.bothAreas(record.value) : settings.bothLengths(record.value)
+        let value = record.kind == .area ? settings.bothAreas(record.value) : settings.bothLengths(record.value)
+        if let spread = record.spread, let samples = record.samples {
+            return String(localized: "\(value) ± \(settings.length(spread)) (average of \(String(samples)))")
+        }
+        return value
     }
 }
 
@@ -143,10 +147,10 @@ struct MeasurementDetailView: View {
                     if record.kind == .area {
                         ReadingView(value: settings.area(record.value),
                                     other: LengthFormat.area(record.value, system: settings.unitSystem.other),
-                                    caption: record.kind.title)
+                                    caption: record.kind.localizedTitle)
                     } else {
                         ReadingView(value: settings.length(record.value), other: settings.otherLength(record.value),
-                                    caption: record.kind.title)
+                                    caption: record.kind.localizedTitle)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -168,11 +172,21 @@ struct MeasurementDetailView: View {
                 if let perimeter = record.perimeter {
                     LabeledContent("Around the edge", value: settings.length(perimeter))
                 }
+                if let samples = record.samples, let spread = record.spread {
+                    LabeledContent("Readings averaged", value: String(samples))
+                    LabeledContent("Spread", value: "± \(settings.length(spread))")
+                }
                 LabeledContent("Saved", value: record.date.formatted(date: .long, time: .shortened))
             }
             Section {
+                if let file = record.photoFile, let image = store.photo(named: file) {
+                    ShareLink(item: Image(uiImage: image),
+                              preview: SharePreview(record.title, image: Image(uiImage: image))) {
+                        Label("Share the photo", systemImage: "photo")
+                    }
+                }
                 ShareLink(item: shareText(record)) {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label("Share as text", systemImage: "square.and.arrow.up")
                 }
             }
         }
@@ -195,7 +209,10 @@ struct MeasurementDetailView: View {
     }
 
     private func shareText(_ record: MeasurementRecord) -> String {
-        let value = record.kind == .area ? settings.bothAreas(record.value) : settings.bothLengths(record.value)
+        var value = record.kind == .area ? settings.bothAreas(record.value) : settings.bothLengths(record.value)
+        if let spread = record.spread {
+            value += " ± " + settings.length(spread)
+        }
         return "\(record.title): \(value)"
     }
 }

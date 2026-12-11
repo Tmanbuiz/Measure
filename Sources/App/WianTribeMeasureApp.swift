@@ -16,6 +16,8 @@ struct WianTribeMeasureApp: App {
 }
 
 struct RootView: View {
+    @EnvironmentObject private var settings: AppSettings
+
     enum Tab: Hashable {
         case measure
         case windows
@@ -39,6 +41,12 @@ struct RootView: View {
             SavedScreen()
                 .tabItem { Label("Saved", systemImage: "tray.full") }
                 .tag(Tab.saved)
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { !settings.hasSeenTutorial },
+            set: { showing in if !showing { settings.hasSeenTutorial = true } }
+        )) {
+            OnboardingView()
         }
     }
 }

@@ -2,6 +2,15 @@ import SwiftUI
 import UIKit
 
 extension PlanSegment.Kind {
+    var localizedTitle: String {
+        switch self {
+        case .wall: return String(localized: "Wall")
+        case .door: return String(localized: "Door")
+        case .window: return String(localized: "Window")
+        case .opening: return String(localized: "Opening")
+        }
+    }
+
     var color: Color {
         switch self {
         case .wall: return .primary
@@ -167,7 +176,7 @@ enum FloorPlanPDF {
                 cg.move(to: CGPoint(x: legendX, y: legendY + 6))
                 cg.addLine(to: CGPoint(x: legendX + 22, y: legendY + 6))
                 cg.strokePath()
-                let name = kind.title as NSString
+                let name = kind.localizedTitle as NSString
                 name.draw(at: CGPoint(x: legendX + 28, y: legendY), withAttributes: detailAttributes)
                 legendX += 28 + name.size(withAttributes: detailAttributes).width + 22
             }

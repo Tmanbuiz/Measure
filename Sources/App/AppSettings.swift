@@ -13,6 +13,17 @@ final class AppSettings: ObservableObject {
     @Published var haptics: Bool {
         didSet { defaults.set(haptics, forKey: Keys.haptics) }
     }
+    /// Jump the crosshair onto nearby edges and corners.
+    @Published var snapToEdges: Bool {
+        didSet { defaults.set(snapToEdges, forKey: Keys.snapToEdges) }
+    }
+    /// Show the zoomed view around the crosshair.
+    @Published var showMagnifier: Bool {
+        didSet { defaults.set(showMagnifier, forKey: Keys.showMagnifier) }
+    }
+    @Published var hasSeenTutorial: Bool {
+        didSet { defaults.set(hasSeenTutorial, forKey: Keys.hasSeenTutorial) }
+    }
 
     private let defaults: UserDefaults
 
@@ -20,6 +31,9 @@ final class AppSettings: ObservableObject {
         static let unitSystem = "unitSystem"
         static let inchFraction = "inchFraction"
         static let haptics = "haptics"
+        static let snapToEdges = "snapToEdges"
+        static let showMagnifier = "showMagnifier"
+        static let hasSeenTutorial = "hasSeenTutorial"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -30,6 +44,9 @@ final class AppSettings: ObservableObject {
         let savedFraction = defaults.integer(forKey: Keys.inchFraction)
         _inchFraction = Published(initialValue: savedFraction == 16 ? 16 : 8)
         _haptics = Published(initialValue: defaults.object(forKey: Keys.haptics) as? Bool ?? true)
+        _snapToEdges = Published(initialValue: defaults.object(forKey: Keys.snapToEdges) as? Bool ?? true)
+        _showMagnifier = Published(initialValue: defaults.object(forKey: Keys.showMagnifier) as? Bool ?? true)
+        _hasSeenTutorial = Published(initialValue: defaults.bool(forKey: Keys.hasSeenTutorial))
     }
 
     /// The length in the chosen units.
@@ -56,6 +73,34 @@ final class AppSettings: ObservableObject {
 
     func area(_ squareMetres: Double) -> String {
         LengthFormat.area(squareMetres, system: unitSystem)
+    }
+
+    /// A length as VoiceOver should say it, with the units in full words: "1.96 metres".
+    func spokenLength(_ metres: Double) -> String {
+        let formatter = MeasurementFormatter()
+        formatter.unitStyle = .long
+        formatter.unitOptions = .providedUnit
+        formatter.numberFormatter.maximumFractionDigits = unitSystem == .metric ? 2 : 1
+        let measurement: Measurement<UnitLength>
+        switch unitSystem {
+        case .metric:
+            measurement = abs(metres) >= 1 ? Measurement(value: metres, unit: .meters)
+                : Measurement(value: metres * 100, unit: .centimeters)
+        case .imperial:
+            measurement = abs(metres) >= 0.3048 ? Measurement(value: metres / 0.3048, unit: .feet)
+                : Measurement(value: metres / 0.0254, unit: .inches)
+        }
+        return formatter.string(from: measurement)
+    }
+
+    func spokenArea(_ squareMetres: Double) -> String {
+        let formatter = MeasurementFormatter()
+        formatter.unitStyle = .long
+        formatter.unitOptions = .providedUnit
+        formatter.numberFormatter.maximumFractionDigits = 1
+        let measurement = unitSystem == .metric ? Measurement(value: squareMetres, unit: UnitArea.squareMeters)
+            : Measurement(value: squareMetres * 10.763_910_4, unit: UnitArea.squareFeet)
+        return formatter.string(from: measurement)
     }
 
     func bothAreas(_ squareMetres: Double) -> String {
@@ -97,7 +142,19 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Snap to edges and corners", isOn: $settings.snapToEdges)
+                    Toggle("Show the magnifier", isOn: $settings.showMagnifier)
                     Toggle("Vibrate when placing points", isOn: $settings.haptics)
+                } header: {
+                    Text("Measuring")
+                } footer: {
+                    Text("Snapping helps the dot land exactly on the edge of a frame. Turn it off if it jumps on patterned surfaces.")
+                }
+                Section {
+                    Button("Show the tutorial again") {
+                        settings.hasSeenTutorial = false
+                        dismiss()
+                    }
                 }
                 Section("Privacy") {
                     Text("Everything stays on your iPhone. The camera and LiDAR sensor are used only while you measure or scan, and nothing is uploaded.")
