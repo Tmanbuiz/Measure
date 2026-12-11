@@ -1,4 +1,5 @@
 import ARKit
+import CoreImage
 import RealityKit
 import SwiftUI
 import UIKit
@@ -7,14 +8,16 @@ enum MeasureMode: String, CaseIterable, Identifiable {
     case distance
     case height
     case area
+    case fit
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .distance: return "Distance"
-        case .height: return "Height"
-        case .area: return "Area"
+        case .distance: return String(localized: "Distance")
+        case .height: return String(localized: "Height")
+        case .area: return String(localized: "Area")
+        case .fit: return String(localized: "Fit")
         }
     }
 
@@ -23,8 +26,12 @@ enum MeasureMode: String, CaseIterable, Identifiable {
         case .distance: return "ruler"
         case .height: return "arrow.up.and.down"
         case .area: return "square.dashed"
+        case .fit: return "shippingbox"
         }
     }
+
+    /// Modes where readings can be repeated and averaged.
+    var canRepeat: Bool { self == .distance || self == .height }
 }
 
 /// How much to trust the reading under the crosshair.
@@ -45,10 +52,20 @@ enum ReadingQuality {
 
     var title: String {
         switch self {
-        case .noSurface: return "No surface"
-        case .poor: return "Rough"
-        case .fair: return "OK"
-        case .good: return "Precise"
+        case .noSurface: return String(localized: "No surface")
+        case .poor: return String(localized: "Rough")
+        case .fair: return String(localized: "OK")
+        case .good: return String(localized: "Precise")
+        }
+    }
+}
+
+extension MeasurementKind {
+    var localizedTitle: String {
+        switch self {
+        case .distance: return String(localized: "Distance")
+        case .height: return String(localized: "Height")
+        case .area: return String(localized: "Area")
         }
     }
 }
@@ -60,6 +77,8 @@ struct CompletedMeasurement: Identifiable {
     /// Distance: start and end. Height: top, then the spot on the floor below it. Area: the corners.
     let points: [Vec3]
     let floorY: Double?
+    /// Readings of the same thing that are averaged together share a group.
+    let group: Int?
 
     var value: Double {
         switch kind {
@@ -89,12 +108,6 @@ struct CompletedMeasurement: Identifiable {
         case .area: return Geometry.centroid(points)
         }
     }
-
-    func record(title: String, photoFile: String?) -> MeasurementRecord {
-        MeasurementRecord(title: title, kind: kind, value: value, horizontal: segment?.horizontal,
-                          vertical: segment.map { abs($0.vertical) }, angleFromLevel: segment?.angleFromLevel,
-                          aboveFloor: aboveFloor, perimeter: perimeter, photoFile: photoFile)
-    }
 }
 
 /// What the reading card shows: the live reading while measuring, or the last result.
@@ -105,6 +118,9 @@ struct CurrentReading {
     var segment: SegmentInfo?
     var aboveFloor: Double?
     var perimeter: Double?
+    /// For averaged readings: how many so far, and the ± between them.
+    var samples: Int?
+    var plusMinus: Double?
 }
 
 struct ScreenLabel: Identifiable {
@@ -115,19 +131,34 @@ struct ScreenLabel: Identifiable {
 
 /// Runs the camera session and turns what the LiDAR sensor and camera see into measurements.
 ///
-/// Accuracy comes from three things: the LiDAR depth map is sampled around the crosshair (median of
-/// the confident pixels, not one noisy pixel), the last few readings are averaged with outliers
-/// dropped, and points are placed only on surfaces the sensor actually sees. Phones without LiDAR
-/// fall back to ARKit's plane raycasts.
+/// Accuracy comes from four things: the crosshair snaps onto straight edges and corners found in the
+/// camera image; the LiDAR depth map is sampled around that spot (median of the confident pixels, not
+/// one noisy pixel); the last few readings are averaged with outliers dropped; and points are placed
+/// only on surfaces the sensor actually sees. Phones without LiDAR fall back to ARKit's plane raycasts.
 final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
+    static let repeatTarget = 3
+
     let arView: ARView
     let isSupported: Bool
     let hasLiDAR: Bool
 
     @Published var mode: MeasureMode = .distance {
         didSet {
-            if oldValue != mode { clearProgress() }
+            guard oldValue != mode else { return }
+            clearProgress()
+            snapKind = .none
+            snapScreenPoint = nil
+            loupeImage = nil
+            fitRoot.isEnabled = mode == .fit && fitPosition != nil
+            refreshLabels()
         }
+    }
+    @Published var snapEnabled = true
+    @Published var loupeEnabled = true {
+        didSet { if !loupeEnabled { loupeImage = nil } }
+    }
+    @Published var repeatEnabled = false {
+        didSet { openGroup = nil }
     }
     @Published private(set) var livePoint: Vec3?
     @Published private(set) var quality: ReadingQuality = .noSurface
@@ -138,25 +169,45 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var floorY: Double?
     @Published private(set) var snapsToStart = false
     @Published private(set) var surfaceDistance: Double?
+    @Published private(set) var snapKind: SnapKind = .none
+    /// Where the crosshair snapped to on screen, when it snapped.
+    @Published private(set) var snapScreenPoint: CGPoint?
+    /// Zoomed view of the camera around the crosshair.
+    @Published private(set) var loupeImage: UIImage?
+
+    // "Will it fit?": a life-size box, width × height × depth in metres.
+    @Published private(set) var fitSize = Vec3(2.10, 0.85, 0.90)
+    @Published private(set) var fitName = String(localized: "Sofa, 3 seats")
+    @Published private(set) var fitPlaced = false
+    @Published private(set) var fitYaw: Double = 0
 
     /// How lengths and areas are written on the labels in the camera view.
     var formatLength: (Double) -> String = { LengthFormat.metric($0) }
     var formatArea: (Double) -> String = { LengthFormat.area($0, system: .metric) }
+    /// How lengths and areas are read out by VoiceOver.
+    var speakLength: (Double) -> String = { LengthFormat.metric($0) }
+    var speakArea: (Double) -> String = { LengthFormat.area($0, system: .metric) }
 
     private var stabilizer = PointStabilizer(capacity: 10)
     /// The newest steady point, updated every processed frame. `livePoint` is the copy the screen shows.
     private var latestPoint: Vec3?
     private let worldAnchor = AnchorEntity(world: SIMD3<Float>(0, 0, 0))
     private let progressRoot = Entity()
+    private let fitRoot = Entity()
     private let unitBox: MeshResource
     private let markerMesh: MeshResource
     private let previewLine: ModelEntity
     private var completedEntities: [Int: Entity] = [:]
     private var floorPlanes: [UUID: Float] = [:]
+    private var fitPosition: Vec3?
+    private var openGroup: Int?
+    private var nextGroup = 1
     private var lastFrameTime: TimeInterval = 0
     private var lastPublishTime: TimeInterval = 0
+    private var lastLoupeTime: TimeInterval = 0
     private var nextID = 1
     private var running = false
+    private let imageContext = CIContext(options: [.cacheIntermediates: false])
 
     override init() {
         let supported = ARWorldTrackingConfiguration.isSupported
@@ -174,7 +225,10 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         arView.scene.addAnchor(worldAnchor)
         worldAnchor.addChild(progressRoot)
         worldAnchor.addChild(previewLine)
+        worldAnchor.addChild(fitRoot)
         previewLine.isEnabled = false
+        fitRoot.isEnabled = false
+        rebuildFitBox()
         if supported {
             addCoachingOverlay()
         }
@@ -207,6 +261,9 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     /// Places a point at the crosshair. Returns false when there's nothing to place it on.
     @discardableResult
     func addPoint() -> Bool {
+        if mode == .fit {
+            return toggleFitPlacement()
+        }
         guard let point = latestPoint ?? livePoint else { return false }
         switch mode {
         case .distance:
@@ -215,6 +272,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
             } else {
                 inProgress = [point]
                 rebuildProgress()
+                announce(String(localized: "Start point placed. Now aim at the end."))
             }
         case .height:
             guard let floorY else { return false }
@@ -225,7 +283,10 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
             } else {
                 inProgress.append(point)
                 rebuildProgress()
+                announce(String(localized: "Corner \(String(inProgress.count)) placed."))
             }
+        case .fit:
+            break
         }
         return true
     }
@@ -237,12 +298,21 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func undo() {
+        if mode == .fit {
+            fitPlaced = false
+            return
+        }
         if !inProgress.isEmpty {
             inProgress.removeLast()
             rebuildProgress()
         } else if let last = completed.popLast() {
             completedEntities[last.id]?.removeFromParent()
             completedEntities[last.id] = nil
+            if let group = completed.last?.group, groupValues(group).count < Self.repeatTarget, repeatEnabled {
+                openGroup = group
+            } else {
+                openGroup = nil
+            }
         }
         refreshLabels()
     }
@@ -254,12 +324,77 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         }
         completedEntities.removeAll()
         completed.removeAll()
+        openGroup = nil
+        if mode == .fit {
+            fitPlaced = false
+            fitPosition = nil
+            fitRoot.isEnabled = false
+        }
         labels = []
     }
 
-    var lastValue: Double? { completed.last?.value }
+    var lastValue: Double? {
+        guard let last = completed.last else { return nil }
+        if let group = last.group, let summary = RepeatSummary(groupValues(group)) {
+            return summary.mean
+        }
+        return last.value
+    }
 
-    var canUndo: Bool { !inProgress.isEmpty || !completed.isEmpty }
+    var canUndo: Bool {
+        mode == .fit ? fitPlaced : (!inProgress.isEmpty || !completed.isEmpty)
+    }
+
+    /// The last finished measurement as a record to save, averaged when it was repeated.
+    func lastRecord(title: String, photoFile: String?) -> MeasurementRecord? {
+        guard let last = completed.last else { return nil }
+        let segment = last.segment
+        var value = last.value
+        var samples: Int?
+        var spread: Double?
+        if let group = last.group, let summary = RepeatSummary(groupValues(group)), summary.count > 1 {
+            value = summary.mean
+            samples = summary.count
+            spread = summary.plusMinus
+        }
+        return MeasurementRecord(title: title, kind: last.kind, value: value, horizontal: segment?.horizontal,
+                                 vertical: segment.map { abs($0.vertical) }, angleFromLevel: segment?.angleFromLevel,
+                                 aboveFloor: last.aboveFloor, perimeter: last.perimeter, photoFile: photoFile,
+                                 samples: samples, spread: spread)
+    }
+
+    // MARK: Will it fit?
+
+    func setFitBox(name: String, size: Vec3) {
+        fitName = name
+        fitSize = size
+        rebuildFitBox()
+        refreshLabels()
+    }
+
+    func rotateFit(by degrees: Double) {
+        var yaw = (fitYaw + degrees).truncatingRemainder(dividingBy: 360)
+        if yaw < 0 { yaw += 360 }
+        fitYaw = yaw
+        updateFitTransform()
+        refreshLabels()
+    }
+
+    /// Drops the box where it is, or picks it up again to move it.
+    @discardableResult
+    private func toggleFitPlacement() -> Bool {
+        if fitPlaced {
+            fitPlaced = false
+            announce(String(localized: "Box picked up. Aim where you want it."))
+            return true
+        }
+        guard fitPosition != nil else { return false }
+        fitPlaced = true
+        announce(String(localized: "Box placed."))
+        return true
+    }
+
+    // MARK: Photos
 
     func snapshot(_ completion: @escaping (UIImage?) -> Void) {
         arView.snapshot(saveToHDR: false) { image in
@@ -267,22 +402,48 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
+    /// A photo of the camera view with the measurement labels drawn on it.
+    func annotatedSnapshot(_ completion: @escaping (UIImage?) -> Void) {
+        refreshLabels()
+        let labels = self.labels
+        let viewSize = arView.bounds.size
+        arView.snapshot(saveToHDR: false) { image in
+            let annotated = image.map { PhotoAnnotator.annotate($0, labels: labels, viewSize: viewSize) }
+            DispatchQueue.main.async { completion(annotated) }
+        }
+    }
+
     // MARK: What to show
 
     var guidance: String {
         if let trackingMessage { return trackingMessage }
-        guard livePoint != nil else { return "Point the dot at a surface." }
+        if mode == .fit {
+            if fitPlaced { return String(localized: "Walk around to check it fits. Tap Move to pick it up.") }
+            return latestPoint == nil ? String(localized: "Point the dot at the floor.")
+                : String(localized: "Aim where the box should go, then tap Place.")
+        }
+        guard livePoint != nil else { return String(localized: "Point the dot at a surface.") }
         if let surfaceDistance, surfaceDistance > 4 {
-            return "Move closer for a more precise reading."
+            return String(localized: "Move closer for a more precise reading.")
+        }
+        if repeatEnabled, inProgress.isEmpty, let group = openGroup {
+            let done = groupValues(group).count
+            if done < Self.repeatTarget {
+                return String(localized: "Measure the same thing again (\(String(done + 1)) of \(String(Self.repeatTarget))).")
+            }
         }
         switch mode {
         case .distance:
-            return inProgress.isEmpty ? "Aim at the start and tap +." : "Aim at the end and tap +."
+            return inProgress.isEmpty ? String(localized: "Aim at the start and tap +.") : String(localized: "Aim at the end and tap +.")
         case .height:
-            return floorY == nil ? "Show the floor to the camera for a moment." : "Aim at the top and tap +."
+            return floorY == nil ? String(localized: "Show the floor to the camera for a moment.")
+                : String(localized: "Aim at the top and tap +.")
         case .area:
-            if inProgress.count < 3 { return "Tap + at each corner." }
-            return snapsToStart ? "Tap + to close the shape." : "Tap + for the next corner, or ✓ to close."
+            if inProgress.count < 3 { return String(localized: "Tap + at each corner.") }
+            return snapsToStart ? String(localized: "Tap + to close the shape.")
+                : String(localized: "Tap + for the next corner, or ✓ to close.")
+        case .fit:
+            return ""
         }
     }
 
@@ -292,21 +453,30 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
             if let first = inProgress.first, let live = livePoint {
                 let info = SegmentInfo(from: first, to: live)
                 let above = floorY.map { max(0, min(first.y, live.y) - $0) }
-                return CurrentReading(caption: "Distance", value: info.length, isArea: false, segment: info, aboveFloor: above)
+                return CurrentReading(caption: String(localized: "Distance"), value: info.length, isArea: false,
+                                      segment: info, aboveFloor: above)
             }
         case .height:
             if let live = livePoint, let floorY {
-                return CurrentReading(caption: "Height from floor", value: max(0, live.y - floorY), isArea: false)
+                return CurrentReading(caption: String(localized: "Height from floor"), value: max(0, live.y - floorY),
+                                      isArea: false)
             }
         case .area:
             if inProgress.count >= 2, let live = livePoint {
                 let corners = snapsToStart ? inProgress : inProgress + [live]
-                return CurrentReading(caption: "Area", value: Geometry.polygonArea(corners), isArea: true,
+                return CurrentReading(caption: String(localized: "Area"), value: Geometry.polygonArea(corners), isArea: true,
                                       perimeter: Geometry.perimeter(corners))
             }
+        case .fit:
+            return nil
         }
         guard let last = completed.last else { return nil }
-        return CurrentReading(caption: last.kind.title, value: last.value, isArea: last.kind == .area,
+        if let group = last.group, let summary = RepeatSummary(groupValues(group)), summary.count > 1 {
+            let caption = String(localized: "Average of \(String(summary.count)) readings")
+            return CurrentReading(caption: caption, value: summary.mean, isArea: false, samples: summary.count,
+                                  plusMinus: summary.plusMinus)
+        }
+        return CurrentReading(caption: last.kind.localizedTitle, value: last.value, isArea: last.kind == .area,
                               segment: last.segment, aboveFloor: last.aboveFloor, perimeter: last.perimeter)
     }
 
@@ -319,11 +489,35 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 
         let size = arView.bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let orientation = arView.window?.windowScene?.interfaceOrientation ?? .portrait
+        let toView = frame.displayTransform(for: orientation, viewportSize: size)
+        let toImage = toView.inverted()
+        let imageSize = CGSize(width: CVPixelBufferGetWidth(frame.capturedImage), height: CVPixelBufferGetHeight(frame.capturedImage))
 
+        // Where the crosshair is in the camera image, then snapped onto a nearby edge or corner.
+        let centre = CGPoint(x: 0.5, y: 0.5).applying(toImage)
+        var imagePoint = CGPoint(x: centre.x * imageSize.width, y: centre.y * imageSize.height)
+        var snap: EdgeSnap?
         var reading: (point: Vec3, quality: ReadingQuality)?
-        if case .normal = frame.camera.trackingState {
-            reading = depthReading(frame: frame, at: center, viewSize: size) ?? raycastReading(at: center)
+        let tracking: Bool
+        if case .normal = frame.camera.trackingState { tracking = true } else { tracking = false }
+        if tracking {
+            if snapEnabled, mode != .fit, let found = findSnap(in: frame.capturedImage, at: imagePoint) {
+                snap = found
+                imagePoint.x += CGFloat(found.dx)
+                imagePoint.y += CGFloat(found.dy)
+            }
+            let normalized = CGPoint(x: imagePoint.x / imageSize.width, y: imagePoint.y / imageSize.height)
+            let onScreen = normalized.applying(toView)
+            let viewPoint = CGPoint(x: onScreen.x * size.width, y: onScreen.y * size.height)
+            reading = depthReading(frame: frame, normalized: normalized) ?? raycastReading(at: viewPoint)
+            if snap != nil {
+                snapScreenPointPending = viewPoint
+            } else {
+                snapScreenPointPending = nil
+            }
+        } else {
+            snapScreenPointPending = nil
         }
         if let reading {
             stabilizer.add(reading.point)
@@ -346,6 +540,12 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 
         latestPoint = point
         updatePreview()
+        updateFitFollow()
+
+        if loupeEnabled, mode != .fit, tracking, time - lastLoupeTime >= 1.0 / 12.0 {
+            lastLoupeTime = time
+            loupeImage = loupe(from: frame.capturedImage, at: imagePoint)
+        }
 
         guard time - lastPublishTime >= 1.0 / 15.0 else { return }
         lastPublishTime = time
@@ -354,9 +554,14 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         if message != trackingMessage { trackingMessage = message }
         if newQuality != quality { quality = newQuality }
         if snapping != snapsToStart { snapsToStart = snapping }
+        let kind = snap?.kind ?? .none
+        if kind != snapKind { snapKind = kind }
+        snapScreenPoint = snapScreenPointPending
         surfaceDistance = distance
         refreshLabels()
     }
+
+    private var snapScreenPointPending: CGPoint?
 
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
         trackFloor(anchors)
@@ -379,7 +584,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func sessionWasInterrupted(_ session: ARSession) {
-        trackingMessage = "Paused. Come back to this screen to keep measuring."
+        trackingMessage = String(localized: "Paused. Come back to this screen to keep measuring.")
     }
 
     func sessionInterruptionEnded(_ session: ARSession) {
@@ -388,12 +593,44 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 
     // MARK: Readings
 
-    /// Reads the LiDAR depth around a point on screen and turns it into a point in the room.
-    private func depthReading(frame: ARFrame, at viewPoint: CGPoint, viewSize: CGSize) -> (point: Vec3, quality: ReadingQuality)? {
+    /// Cuts a small square of the camera image around the crosshair and looks for an edge or corner in it.
+    private func findSnap(in buffer: CVPixelBuffer, at point: CGPoint) -> EdgeSnap? {
+        let side = 99
+        let half = side / 2
+        let cx = Int(point.x.rounded())
+        let cy = Int(point.y.rounded())
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard CVPixelBufferGetPlaneCount(buffer) >= 1, let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+        let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
+        let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
+        let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        guard cx - half >= 0, cy - half >= 0, cx + half < width, cy + half < height else { return nil }
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        for row in 0..<side {
+            let source = base.advanced(by: (cy - half + row) * rowBytes + (cx - half)).assumingMemoryBound(to: UInt8.self)
+            for column in 0..<side {
+                pixels[row * side + column] = source[column]
+            }
+        }
+        guard let patch = LumaPatch(width: side, height: side, pixels: pixels) else { return nil }
+        return EdgeSnapper.find(in: patch, radius: 48)
+    }
+
+    /// A zoomed-in, upright square of the camera image centred on the crosshair.
+    private func loupe(from buffer: CVPixelBuffer, at point: CGPoint) -> UIImage? {
+        let height = CGFloat(CVPixelBufferGetHeight(buffer))
+        let side: CGFloat = 90
+        // Core Image counts rows from the bottom of the image.
+        let rect = CGRect(x: point.x - side / 2, y: height - point.y - side / 2, width: side, height: side)
+        let image = CIImage(cvPixelBuffer: buffer).cropped(to: rect).oriented(.right)
+        guard let cgImage = imageContext.createCGImage(image, from: image.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+
+    /// Reads the LiDAR depth around a point in the camera image and turns it into a point in the room.
+    private func depthReading(frame: ARFrame, normalized: CGPoint) -> (point: Vec3, quality: ReadingQuality)? {
         guard let depth = frame.smoothedSceneDepth ?? frame.sceneDepth else { return nil }
-        let orientation = arView.window?.windowScene?.interfaceOrientation ?? .portrait
-        let toImage = frame.displayTransform(for: orientation, viewportSize: viewSize).inverted()
-        let normalized = CGPoint(x: viewPoint.x / viewSize.width, y: viewPoint.y / viewSize.height).applying(toImage)
         guard normalized.x >= 0, normalized.x <= 1, normalized.y >= 0, normalized.y <= 1 else { return nil }
 
         let depthMap = depth.depthMap
@@ -500,39 +737,83 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         case .normal:
             return nil
         case .notAvailable:
-            return "Camera tracking isn't available right now."
+            return String(localized: "Camera tracking isn't available right now.")
         case .limited(let reason):
             switch reason {
-            case .initializing: return "Move your iPhone slowly to get started."
-            case .excessiveMotion: return "Slow down a little."
-            case .insufficientFeatures: return "Point at something with more detail or more light."
-            case .relocalizing: return "Getting back on track…"
-            @unknown default: return "Move your iPhone slowly."
+            case .initializing: return String(localized: "Move your iPhone slowly to get started.")
+            case .excessiveMotion: return String(localized: "Slow down a little.")
+            case .insufficientFeatures: return String(localized: "Point at something with more detail or more light.")
+            case .relocalizing: return String(localized: "Getting back on track…")
+            @unknown default: return String(localized: "Move your iPhone slowly.")
             }
         }
+    }
+
+    // MARK: Repeated readings
+
+    private func groupValues(_ group: Int) -> [Double] {
+        completed.filter { $0.group == group }.map { $0.value }
     }
 
     // MARK: Drawing
 
     private func finish(kind: MeasurementKind, points: [Vec3]) {
         guard points.count >= 2 else { return }
-        let measurement = CompletedMeasurement(id: nextID, kind: kind, points: points, floorY: floorY)
+        var group: Int?
+        if repeatEnabled, kind != .area {
+            if let open = openGroup, completed.last?.group == open, completed.last?.kind == kind,
+               groupValues(open).count < Self.repeatTarget {
+                group = open
+            } else {
+                group = nextGroup
+                nextGroup += 1
+            }
+        }
+        let measurement = CompletedMeasurement(id: nextID, kind: kind, points: points, floorY: floorY, group: group)
         nextID += 1
-        let group = Entity()
+        let parent = Entity()
         for point in points {
-            addMarker(point, in: group)
+            addMarker(point, in: parent)
         }
         for index in 1..<points.count {
-            addLine(from: points[index - 1], to: points[index], in: group)
+            addLine(from: points[index - 1], to: points[index], in: parent)
         }
         if kind == .area, points.count >= 3, let first = points.first, let last = points.last {
-            addLine(from: last, to: first, in: group)
+            addLine(from: last, to: first, in: parent)
         }
-        worldAnchor.addChild(group)
-        completedEntities[measurement.id] = group
+        worldAnchor.addChild(parent)
+        completedEntities[measurement.id] = parent
         completed.append(measurement)
+        if let group {
+            openGroup = groupValues(group).count < Self.repeatTarget ? group : nil
+        }
         clearProgress()
         refreshLabels()
+        announceResult(of: measurement)
+    }
+
+    private func announceResult(of measurement: CompletedMeasurement) {
+        if let group = measurement.group, let summary = RepeatSummary(groupValues(group)) {
+            if summary.count >= Self.repeatTarget {
+                announce(String(localized: "Average \(speakLength(summary.mean)), plus or minus \(speakLength(summary.plusMinus))."))
+            } else {
+                announce(String(localized: "\(speakLength(measurement.value)). Measure the same thing again."))
+            }
+            return
+        }
+        switch measurement.kind {
+        case .area:
+            announce(String(localized: "Area \(speakArea(measurement.value))."))
+        case .distance:
+            announce(String(localized: "Distance \(speakLength(measurement.value))."))
+        case .height:
+            announce(String(localized: "Height \(speakLength(measurement.value))."))
+        }
+    }
+
+    private func announce(_ text: String) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     private func clearProgress() {
@@ -573,11 +854,84 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
             } else {
                 previewLine.isEnabled = false
             }
+        case .fit:
+            previewLine.isEnabled = false
         }
+    }
+
+    // MARK: The fit box
+
+    /// While the box isn't placed, it follows the crosshair along the floor.
+    private func updateFitFollow() {
+        guard mode == .fit, !fitPlaced, let point = latestPoint else { return }
+        fitPosition = Vec3(point.x, floorY ?? point.y, point.z)
+        updateFitTransform()
+        fitRoot.isEnabled = true
+    }
+
+    private func updateFitTransform() {
+        guard let fitPosition else { return }
+        fitRoot.position = float3(fitPosition)
+        fitRoot.orientation = simd_quatf(angle: Float(fitYaw * .pi / 180), axis: SIMD3<Float>(0, 1, 0))
+    }
+
+    private func rebuildFitBox() {
+        for child in Array(fitRoot.children) {
+            child.removeFromParent()
+        }
+        let w = fitSize.x
+        let h = fitSize.y
+        let d = fitSize.z
+        var fill = UnlitMaterial(color: Theme.fitFill)
+        fill.blending = .transparent(opacity: 0.28)
+        let body = ModelEntity(mesh: .generateBox(size: SIMD3<Float>(Float(w), Float(h), Float(d))), materials: [fill])
+        body.position = SIMD3<Float>(0, Float(h / 2), 0)
+        fitRoot.addChild(body)
+
+        let xs = [-w / 2, w / 2]
+        let zs = [-d / 2, d / 2]
+        for y in [0.0, h] {
+            addLine(from: Vec3(xs[0], y, zs[0]), to: Vec3(xs[1], y, zs[0]), in: fitRoot, color: Theme.fitEdge, thickness: 0.006)
+            addLine(from: Vec3(xs[0], y, zs[1]), to: Vec3(xs[1], y, zs[1]), in: fitRoot, color: Theme.fitEdge, thickness: 0.006)
+            addLine(from: Vec3(xs[0], y, zs[0]), to: Vec3(xs[0], y, zs[1]), in: fitRoot, color: Theme.fitEdge, thickness: 0.006)
+            addLine(from: Vec3(xs[1], y, zs[0]), to: Vec3(xs[1], y, zs[1]), in: fitRoot, color: Theme.fitEdge, thickness: 0.006)
+        }
+        for x in xs {
+            for z in zs {
+                addLine(from: Vec3(x, 0, z), to: Vec3(x, h, z), in: fitRoot, color: Theme.fitEdge, thickness: 0.006)
+            }
+        }
+        updateFitTransform()
+    }
+
+    /// Room position of a point given in the box's own coordinates.
+    private func fitWorldPoint(_ local: Vec3) -> Vec3? {
+        guard let fitPosition else { return nil }
+        let angle = fitYaw * .pi / 180
+        let x = local.x * cos(angle) + local.z * sin(angle)
+        let z = -local.x * sin(angle) + local.z * cos(angle)
+        return Vec3(fitPosition.x + x, fitPosition.y + local.y, fitPosition.z + z)
     }
 
     private func refreshLabels() {
         var result: [ScreenLabel] = []
+        if mode == .fit {
+            let w = fitSize.x
+            let h = fitSize.y
+            let d = fitSize.z
+            let anchors: [(Int, Vec3, Double)] = [
+                (-1, Vec3(0, 0, d / 2), w),
+                (-2, Vec3(w / 2, 0, 0), d),
+                (-3, Vec3(w / 2, h / 2, d / 2), h)
+            ]
+            for (id, local, value) in anchors {
+                if let world = fitWorldPoint(local), let position = screenPosition(of: world) {
+                    result.append(ScreenLabel(id: id, text: formatLength(value), position: position))
+                }
+            }
+            labels = result
+            return
+        }
         for measurement in completed {
             if let position = screenPosition(of: measurement.labelAnchor) {
                 let text = measurement.kind == .area ? formatArea(measurement.value) : formatLength(measurement.value)
@@ -615,9 +969,9 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         parent.addChild(marker)
     }
 
-    private func addLine(from a: Vec3, to b: Vec3, in parent: Entity) {
-        let line = ModelEntity(mesh: unitBox, materials: [UnlitMaterial(color: Theme.line)])
-        place(line, from: float3(a), to: float3(b))
+    private func addLine(from a: Vec3, to b: Vec3, in parent: Entity, color: UIColor = Theme.line, thickness: Float = 0.0025) {
+        let line = ModelEntity(mesh: unitBox, materials: [UnlitMaterial(color: color)])
+        place(line, from: float3(a), to: float3(b), thickness: thickness)
         parent.addChild(line)
     }
 
@@ -653,6 +1007,33 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 
     private func float3(_ v: Vec3) -> SIMD3<Float> {
         SIMD3<Float>(Float(v.x), Float(v.y), Float(v.z))
+    }
+}
+
+/// Draws the measurement labels onto a camera snapshot.
+enum PhotoAnnotator {
+    static func annotate(_ image: UIImage, labels: [ScreenLabel], viewSize: CGSize) -> UIImage {
+        guard viewSize.width > 0, !labels.isEmpty else { return image }
+        let factor = image.size.width / viewSize.width
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(at: .zero)
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 15 * factor, weight: .bold),
+                .foregroundColor: UIColor.white
+            ]
+            for label in labels {
+                let text = label.text as NSString
+                let size = text.size(withAttributes: attributes)
+                let centre = CGPoint(x: label.position.x * factor, y: label.position.y * factor)
+                let box = CGRect(x: centre.x - size.width / 2 - 8 * factor, y: centre.y - size.height / 2 - 4 * factor,
+                                 width: size.width + 16 * factor, height: size.height + 8 * factor)
+                UIColor.black.withAlphaComponent(0.72).setFill()
+                UIBezierPath(roundedRect: box, cornerRadius: box.height / 2).fill()
+                text.draw(at: CGPoint(x: box.minX + 8 * factor, y: box.minY + 4 * factor), withAttributes: attributes)
+            }
+        }
     }
 }
 

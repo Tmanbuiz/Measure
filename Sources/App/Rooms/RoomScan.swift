@@ -153,11 +153,12 @@ struct RoomCaptureContainer: UIViewRepresentable {
 /// Turns Apple's scan result into the app's own floor plan, seen from above.
 enum RoomPlanConverter {
     static func plan(from room: CapturedRoom) -> FloorPlan {
+        let floor = floorHeight(of: room)
         var segments: [PlanSegment] = []
-        segments += room.walls.map { segment(from: $0, kind: .wall) }
-        segments += room.doors.map { segment(from: $0, kind: .door) }
-        segments += room.windows.map { segment(from: $0, kind: .window) }
-        segments += room.openings.map { segment(from: $0, kind: .opening) }
+        segments += room.walls.map { segment(from: $0, kind: .wall, floor: nil) }
+        segments += room.doors.map { segment(from: $0, kind: .door, floor: floor) }
+        segments += room.windows.map { segment(from: $0, kind: .window, floor: floor) }
+        segments += room.openings.map { segment(from: $0, kind: .opening, floor: floor) }
 
         let objects = room.objects.map { object -> PlanObject in
             let t = object.transform
@@ -176,12 +177,24 @@ enum RoomPlanConverter {
         return FloorPlan(segments: segments, objects: objects, floorArea: floorArea > 0 ? floorArea : nil, ceilingHeight: ceiling)
     }
 
-    private static func segment(from surface: CapturedRoom.Surface, kind: PlanSegment.Kind) -> PlanSegment {
+    private static func segment(from surface: CapturedRoom.Surface, kind: PlanSegment.Kind, floor: Double?) -> PlanSegment {
         let t = surface.transform
+        let height = Double(surface.dimensions.y)
+        // The scan's heights are measured from where it started, so subtract the floor's height.
+        let bottom = floor.map { max(0, Double(t.columns.3.y) - height / 2 - $0) }
         return PlanBuilder.segment(center: Vec2(Double(t.columns.3.x), Double(t.columns.3.z)),
                                    direction: Vec2(Double(t.columns.0.x), Double(t.columns.0.z)),
                                    length: Double(surface.dimensions.x), kind: kind,
-                                   height: Double(surface.dimensions.y), id: surface.identifier)
+                                   height: height, bottom: bottom, id: surface.identifier)
+    }
+
+    /// Height of the floor in the scan's coordinates: from the floor surface, or the bottom of the walls.
+    private static func floorHeight(of room: CapturedRoom) -> Double? {
+        if let floor = room.floors.first {
+            return Double(floor.transform.columns.3.y)
+        }
+        let wallBottoms = room.walls.map { Double($0.transform.columns.3.y) - Double($0.dimensions.y) / 2 }
+        return wallBottoms.min()
     }
 
     /// "washerDryer" → "Washer dryer".

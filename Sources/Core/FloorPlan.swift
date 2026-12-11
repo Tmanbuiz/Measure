@@ -24,14 +24,20 @@ public struct PlanSegment: Codable, Equatable, Identifiable {
     public var kind: Kind
     /// How tall the wall, door or window is.
     public var height: Double
+    /// Height of the bottom edge above the floor, for doors, windows and openings. Nil for walls and older scans.
+    public var bottom: Double?
 
-    public init(id: UUID = UUID(), start: Vec2, end: Vec2, kind: Kind, height: Double) {
+    public init(id: UUID = UUID(), start: Vec2, end: Vec2, kind: Kind, height: Double, bottom: Double? = nil) {
         self.id = id
         self.start = start
         self.end = end
         self.kind = kind
         self.height = height
+        self.bottom = bottom
     }
+
+    /// Height of the top edge above the floor, when the bottom is known.
+    public var top: Double? { bottom.map { $0 + height } }
 
     public var length: Double { start.distance(to: end) }
     public var midpoint: Vec2 { (start + end) / 2 }
@@ -96,6 +102,7 @@ public struct FloorPlan: Codable, Equatable {
     }
 
     public var walls: [PlanSegment] { segments.filter { $0.kind == .wall } }
+    public var windows: [PlanSegment] { segments.filter { $0.kind == .window } }
     public var openingsAndFixtures: [PlanSegment] { segments.filter { $0.kind != .wall } }
     public var totalWallLength: Double { walls.reduce(0) { $0 + $1.length } }
 
@@ -123,10 +130,10 @@ public struct FloorPlan: Codable, Equatable {
 public enum PlanBuilder {
     /// A plan segment from its centre, the direction along its length, and its length.
     public static func segment(center: Vec2, direction: Vec2, length: Double, kind: PlanSegment.Kind,
-                               height: Double, id: UUID = UUID()) -> PlanSegment {
+                               height: Double, bottom: Double? = nil, id: UUID = UUID()) -> PlanSegment {
         let unit = direction.normalized
         let half = unit * (length / 2)
-        return PlanSegment(id: id, start: center - half, end: center + half, kind: kind, height: height)
+        return PlanSegment(id: id, start: center - half, end: center + half, kind: kind, height: height, bottom: bottom)
     }
 }
 

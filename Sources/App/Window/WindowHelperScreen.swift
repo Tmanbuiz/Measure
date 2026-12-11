@@ -39,8 +39,17 @@ enum WindowTarget: String, Identifiable {
     var mode: MeasureMode { self == .width ? .distance : .height }
 }
 
-/// Measure a window, then see which curtains, rod and blinds fit.
+/// The Windows tab.
 struct WindowHelperScreen: View {
+    var body: some View {
+        NavigationStack {
+            WindowHelperForm()
+        }
+    }
+}
+
+/// Measure a window, then see which curtains, rod and blinds fit. Can start from a window found in a room scan.
+struct WindowHelperForm: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: AppStore
 
@@ -55,6 +64,15 @@ struct WindowHelperScreen: View {
     @State private var showSave = false
     @State private var windowName = ""
     @State private var savedMessage = false
+    @State private var scannedNote: String?
+
+    init(initial: WindowMeasurements? = nil, sourceName: String? = nil) {
+        _frameWidth = State(initialValue: initial?.frameWidth)
+        _frameTop = State(initialValue: initial?.frameTopHeight)
+        _sill = State(initialValue: initial?.sillHeight)
+        _ceiling = State(initialValue: initial?.ceilingHeight)
+        _scannedNote = State(initialValue: sourceName)
+    }
 
     private var measurements: WindowMeasurements? {
         guard let width = frameWidth, width >= 0.1, let top = frameTop, top >= 0.3 else { return nil }
@@ -63,103 +81,148 @@ struct WindowHelperScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        Form {
+            if let scannedNote {
                 Section {
-                    LengthInputRow(title: "Frame width", hint: "Outside edge to outside edge of the frame or trim.", value: $frameWidth) {
-                        target = .width
+                    Label {
+                        Text("Sizes from the room scan of \(scannedNote). Scans are close but not exact, so check the width with the camera or a tape before you buy.")
+                    } icon: {
+                        Image(systemName: "viewfinder")
+                            .foregroundStyle(Theme.accent)
                     }
-                    LengthInputRow(title: "Top of frame", hint: "From the floor to the top of the frame.", value: $frameTop) {
-                        target = .top
-                    }
-                    LengthInputRow(title: "Sill height", hint: "From the floor to the bottom of the frame. Needed for sill-length curtains.", value: $sill) {
-                        target = .sill
-                    }
-                    LengthInputRow(title: "Ceiling height", hint: "Optional. Keeps the rod below the ceiling.", value: $ceiling) {
-                        target = .ceiling
-                    }
-                    Toggle("Electric baseboard heater under the window", isOn: $hasHeater)
-                    if hasHeater {
-                        LengthInputRow(title: "Top of heater", hint: "From the floor to the top of the heater.", value: $heaterTop) {
-                            target = .heater
-                        }
-                    }
-                } header: {
-                    Text("Your window")
-                } footer: {
-                    Text("Tap the camera button to measure with your iPhone, or type the number.")
+                    .font(.callout)
                 }
+            }
+            if !scannedWindows.isEmpty {
+                Section {
+                    Menu {
+                        ForEach(scannedWindows) { item in
+                            Button(item.title) { use(item) }
+                        }
+                    } label: {
+                        Label("Use a window from a room scan", systemImage: "square.split.bottomrightquarter")
+                    }
+                }
+            }
+            Section {
+                LengthInputRow(title: "Frame width", hint: "Outside edge to outside edge of the frame or trim.", value: $frameWidth) {
+                    target = .width
+                }
+                LengthInputRow(title: "Top of frame", hint: "From the floor to the top of the frame.", value: $frameTop) {
+                    target = .top
+                }
+                LengthInputRow(title: "Sill height", hint: "From the floor to the bottom of the frame. Needed for sill-length curtains.", value: $sill) {
+                    target = .sill
+                }
+                LengthInputRow(title: "Ceiling height", hint: "Optional. Keeps the rod below the ceiling.", value: $ceiling) {
+                    target = .ceiling
+                }
+                Toggle("Electric baseboard heater under the window", isOn: $hasHeater)
+                if hasHeater {
+                    LengthInputRow(title: "Top of heater", hint: "From the floor to the top of the heater.", value: $heaterTop) {
+                        target = .heater
+                    }
+                }
+            } header: {
+                Text("Your window")
+            } footer: {
+                Text("Tap the camera button to measure with your iPhone, or type the number.")
+            }
 
-                Section("Curtains") {
-                    Picker("Style", selection: $preferences.style) {
-                        ForEach(CurtainStyle.allCases) { style in
-                            Text(style.title).tag(style)
-                        }
-                    }
-                    Picker("Hangs by", selection: $preferences.heading) {
-                        ForEach(CurtainHeading.allCases) { heading in
-                            Text(heading.title).tag(heading)
-                        }
-                    }
-                    Picker("Fullness", selection: $preferences.fullness) {
-                        Text("Flatter, 1.5×").tag(1.5)
-                        Text("Standard, 2×").tag(2.0)
-                        Text("Extra full, 2.5×").tag(2.5)
-                    }
-                    Stepper(value: $preferences.rodGapAboveFrame, in: 0...0.5, step: 0.01) {
-                        LabeledContent("Rod above frame", value: settings.length(preferences.rodGapAboveFrame))
-                    }
-                    Stepper(value: $preferences.rodExtensionPerSide, in: 0.05...0.5, step: 0.01) {
-                        LabeledContent("Rod past each side", value: settings.length(preferences.rodExtensionPerSide))
+            Section("Curtains") {
+                Picker("Style", selection: $preferences.style) {
+                    ForEach(CurtainStyle.allCases) { style in
+                        Text(style.title).tag(style)
                     }
                 }
+                Picker("Hangs by", selection: $preferences.heading) {
+                    ForEach(CurtainHeading.allCases) { heading in
+                        Text(heading.title).tag(heading)
+                    }
+                }
+                Picker("Fullness", selection: $preferences.fullness) {
+                    Text("Flatter, 1.5×").tag(1.5)
+                    Text("Standard, 2×").tag(2.0)
+                    Text("Extra full, 2.5×").tag(2.5)
+                }
+                Stepper(value: $preferences.rodGapAboveFrame, in: 0...0.5, step: 0.01) {
+                    LabeledContent("Rod above frame", value: settings.length(preferences.rodGapAboveFrame))
+                }
+                Stepper(value: $preferences.rodExtensionPerSide, in: 0.05...0.5, step: 0.01) {
+                    LabeledContent("Rod past each side", value: settings.length(preferences.rodExtensionPerSide))
+                }
+            }
 
-                if let measurements {
-                    CurtainResultsSections(measurements: measurements, preferences: preferences)
-                    Section {
-                        NavigationLink {
-                            ListingCheckView(measurements: measurements, preferences: preferences)
-                        } label: {
-                            Label("Check a product listing", systemImage: "tag")
-                        }
-                        Button {
-                            windowName = ""
-                            showSave = true
-                        } label: {
-                            Label("Save this window", systemImage: "square.and.arrow.down")
-                        }
+            if let measurements {
+                CurtainResultsSections(measurements: measurements, preferences: preferences)
+                Section {
+                    NavigationLink {
+                        ListingCheckView(measurements: measurements, preferences: preferences)
+                    } label: {
+                        Label("Check a product listing", systemImage: "tag")
                     }
-                } else {
-                    Section {
-                        Text("Add the frame width and the height to the top of the frame to see curtain, rod and blind sizes.")
-                            .foregroundStyle(.secondary)
+                    Button {
+                        windowName = ""
+                        showSave = true
+                    } label: {
+                        Label("Save this window", systemImage: "square.and.arrow.down")
                     }
                 }
-            }
-            .navigationTitle("Windows")
-            .scrollDismissesKeyboard(.interactively)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { hideKeyboard() }
+            } else {
+                Section {
+                    Text("Add the frame width and the height to the top of the frame to see curtain, rod and blind sizes.")
+                        .foregroundStyle(.secondary)
                 }
-            }
-            .sheet(item: $target) { item in
-                ARMeasureSheet(title: item.title, instruction: item.instruction, mode: item.mode) { value in
-                    assign(value, to: item)
-                }
-            }
-            .alert("Save window", isPresented: $showSave) {
-                TextField("Name, such as Bedroom", text: $windowName)
-                Button("Save") { saveWindow() }
-                Button("Cancel", role: .cancel) {}
-            }
-            .alert("Saved", isPresented: $savedMessage) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("You'll find it under Saved.")
             }
         }
+        .navigationTitle("Windows")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { hideKeyboard() }
+            }
+        }
+        .sheet(item: $target) { item in
+            ARMeasureSheet(title: item.title, instruction: item.instruction, mode: item.mode) { value in
+                assign(value, to: item)
+            }
+        }
+        .alert("Save window", isPresented: $showSave) {
+            TextField("Name, such as Bedroom", text: $windowName)
+            Button("Save") { saveWindow() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Saved", isPresented: $savedMessage) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("You'll find it under Saved.")
+        }
+    }
+
+    /// Windows from saved room scans that know how high they sit above the floor.
+    private var scannedWindows: [ScannedWindow] {
+        store.rooms.flatMap { room in
+            room.plan.windows.enumerated().compactMap { item -> ScannedWindow? in
+                let index = item.offset
+                let window = item.element
+                guard let bottom = window.bottom else { return nil }
+                let size = "\(settings.length(window.length)) × \(settings.length(window.height))"
+                return ScannedWindow(id: window.id, roomName: room.name,
+                                     title: String(localized: "\(room.name), window \(String(index + 1)) (\(size))"),
+                                     measurements: WindowMeasurements(frameWidth: window.length, frameTopHeight: bottom + window.height,
+                                                                      sillHeight: bottom, ceilingHeight: room.plan.ceilingHeight))
+            }
+        }
+    }
+
+    private func use(_ item: ScannedWindow) {
+        frameWidth = item.measurements.frameWidth
+        frameTop = item.measurements.frameTopHeight
+        sill = item.measurements.sillHeight
+        ceiling = item.measurements.ceilingHeight
+        scannedNote = item.roomName
     }
 
     private func assign(_ value: Double, to target: WindowTarget) {
@@ -192,9 +255,9 @@ struct LengthInputRow: View {
     let title: String
     let hint: String
     @Binding var value: Double?
-    let onMeasure: () -> Void
+    let onMeasure: (() -> Void)?
 
-    init(title: String, hint: String, value: Binding<Double?>, onMeasure: @escaping () -> Void) {
+    init(title: String, hint: String, value: Binding<Double?>, onMeasure: (() -> Void)? = nil) {
         self.title = title
         self.hint = hint
         self._value = value
@@ -212,12 +275,14 @@ struct LengthInputRow: View {
                     .frame(maxWidth: 86)
                 Text(unitName)
                     .foregroundStyle(.secondary)
-                Button(action: onMeasure) {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.title3)
+                if let onMeasure {
+                    Button(action: onMeasure) {
+                        Image(systemName: "camera.viewfinder")
+                            .font(.title3)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(String(localized: "Measure \(title.lowercased()) with the camera"))
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Measure \(title.lowercased()) with the camera")
             }
             Text(hint)
                 .font(.caption)
@@ -249,4 +314,12 @@ extension AppSettings {
         if height < 0.015 { return "just above the floor" }
         return "\(length(height)) above the floor"
     }
+}
+
+/// A window from a saved room scan, ready to fill in the window helper.
+struct ScannedWindow: Identifiable {
+    let id: UUID
+    let roomName: String
+    let title: String
+    let measurements: WindowMeasurements
 }

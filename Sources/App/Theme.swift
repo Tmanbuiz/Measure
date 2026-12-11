@@ -7,6 +7,9 @@ enum Theme {
     static let line = UIColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1)
     static let lineColor = Color(uiColor: line)
     static let warning = Color.orange
+    /// The see-through "Will it fit?" box and its outline.
+    static let fitFill = UIColor(red: 0.25, green: 0.78, blue: 0.64, alpha: 1)
+    static let fitEdge = UIColor.white
 }
 
 /// A big reading with the other units underneath.

@@ -4,7 +4,11 @@ An iPhone measuring app by WianTribe Inc. It uses the camera and, on iPhone Pro 
 
 ## What it does
 
-- **Tape measure.** Point the dot and tap + to measure a distance, the height of anything above the floor, or the area of a shape. Each line also shows the distance across, the rise, the angle and its height above the floor. Save a reading with a photo.
+- **Tape measure.** Point the dot and tap + to measure a distance, the height of anything above the floor, or the area of a shape. Each line also shows the distance across, the rise, the angle and its height above the floor.
+  - The dot snaps onto nearby edges and corners, and a magnifier shows exactly where a point will land.
+  - **×3** measures the same thing three times and shows the average with a ± so you know how far to trust it.
+  - Save a reading, or share a photo with the sizes drawn on it.
+- **Will it fit?** Pick a sofa, bed, crib, fridge or your own size and see a life-size box on the floor through the camera. Turn it and walk around it before you buy.
 - **Window & curtain helper.** Measure the window frame with the camera (or type the numbers) and get:
   - the best curtain length, and where to mount the rod so the curtains end just above the floor
   - how many panels or packs to buy for a full look
@@ -12,16 +16,18 @@ An iPhone measuring app by WianTribe Inc. It uses the camera and, on iPhone Pro 
   - a blind size for mounting over the frame
   - a check for any product listing: paste "42W x 84L (2 Panels)" and see how many packs to buy and where the curtains will end
   - a safety check that keeps curtains clear of an electric baseboard heater
-- **Room scan & floor plan.** Walk around a room with Apple's RoomPlan scanner and get a floor plan with every wall's length, doors, windows and furniture. Share it as a PDF or a 3D model (USDZ).
+- **Room scan & floor plan.** Walk around a room with Apple's RoomPlan scanner and get a floor plan with every wall's length, doors, windows and furniture. Share it as a PDF or a 3D model (USDZ). Tap a scanned window to plan curtains for it.
+- **First-time tutorial** and **VoiceOver** support: readings are spoken with units in full, and placing points is announced.
 
 Everything stays on the phone. Nothing is uploaded.
 
 ## How it stays accurate
 
-1. On LiDAR iPhones it reads the depth sensor around the crosshair and takes the median of the confident pixels instead of trusting one noisy pixel.
-2. It averages the last few readings and drops outliers, so a point you place is steadier than any single camera frame.
-3. The crosshair colour shows how good the reading is: green is precise, yellow is OK, red is rough.
-4. Phones without LiDAR fall back to ARKit's surface detection.
+1. The crosshair snaps onto straight edges and corners it finds in the camera image (`EdgeSnapper`), so points land on the frame instead of wherever the hand drifted.
+2. On LiDAR iPhones it reads the depth sensor around that spot and takes the median of the confident pixels instead of trusting one noisy pixel.
+3. It averages the last few readings and drops outliers, so a point you place is steadier than any single camera frame. **×3** goes further and averages three separate measurements.
+4. The crosshair colour shows how good the reading is: green is precise, yellow is OK, red is rough.
+5. Phones without LiDAR fall back to ARKit's surface detection.
 
 Phone measurements are close but not exact. For cutting or ordering made-to-measure items, check the key sizes with a tape measure.
 

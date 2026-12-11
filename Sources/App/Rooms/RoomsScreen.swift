@@ -109,7 +109,7 @@ struct RoomDetailView: View {
                     ForEach(PlanSegment.Kind.allCases, id: \.self) { kind in
                         HStack(spacing: 4) {
                             Capsule().fill(kind.color).frame(width: 16, height: 4)
-                            Text(kind.title).font(.caption2)
+                            Text(kind.localizedTitle).font(.caption2)
                         }
                     }
                 }
@@ -134,11 +134,37 @@ struct RoomDetailView: View {
                 }
             }
 
-            if !room.plan.openingsAndFixtures.isEmpty {
-                Section("Doors, windows and openings") {
-                    ForEach(room.plan.openingsAndFixtures) { segment in
-                        LabeledContent(segment.kind.title,
-                                       value: "\(settings.length(segment.length)) wide, \(settings.length(segment.height)) high")
+            if !room.plan.windows.isEmpty {
+                Section {
+                    ForEach(Array(room.plan.windows.enumerated()), id: \.element.id) { item in
+                        let window = item.element
+                        if let bottom = window.bottom {
+                            NavigationLink {
+                                WindowHelperForm(initial: WindowMeasurements(frameWidth: window.length,
+                                                                             frameTopHeight: bottom + window.height,
+                                                                             sillHeight: bottom,
+                                                                             ceilingHeight: room.plan.ceilingHeight),
+                                                 sourceName: room.name)
+                            } label: {
+                                windowRow(window, number: item.offset + 1)
+                            }
+                        } else {
+                            windowRow(window, number: item.offset + 1)
+                        }
+                    }
+                } header: {
+                    Text("Windows")
+                } footer: {
+                    Text("Tap a window to plan curtains or blinds for it.")
+                }
+            }
+
+            let others = room.plan.openingsAndFixtures.filter { $0.kind != .window }
+            if !others.isEmpty {
+                Section("Doors and openings") {
+                    ForEach(others) { segment in
+                        LabeledContent(segment.kind.localizedTitle,
+                                       value: String(localized: "\(settings.length(segment.length)) wide, \(settings.length(segment.height)) high"))
                     }
                 }
             }
@@ -187,6 +213,22 @@ struct RoomDetailView: View {
         .task(id: room.name) {
             pdfURL = makePDF(room)
         }
+    }
+
+    private func windowRow(_ window: PlanSegment, number: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Window \(String(number))")
+                .font(.body.weight(.semibold))
+            Text("\(settings.length(window.length)) wide, \(settings.length(window.height)) high")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let bottom = window.bottom {
+                Text("Bottom edge \(settings.length(bottom)) above the floor")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func makePDF(_ room: RoomRecord) -> URL? {
