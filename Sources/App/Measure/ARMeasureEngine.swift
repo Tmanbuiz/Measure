@@ -220,7 +220,8 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         previewLine = ModelEntity(mesh: box, materials: [UnlitMaterial(color: Theme.line)])
         super.init()
         // ARSession callbacks mutate SwiftUI state; process those callbacks on the main queue.
-        arView.session.setDelegate(self, queue: .main)
+        arView.session.delegate = self
+        arView.session.delegateQueue = .main
         arView.renderOptions.insert(.disableMotionBlur)
         arView.renderOptions.insert(.disableDepthOfField)
         arView.scene.addAnchor(worldAnchor)
