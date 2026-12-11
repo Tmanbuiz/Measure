@@ -27,3 +27,7 @@ Swipe to delete any saved item, or delete the app to remove everything. If the i
 ## Contact
 
 WianTribe Inc. — atoyejet@gmail.com — https://wiantribe.com/contact
+
+## Local backups
+
+When a saved JSON record file is updated, the app keeps a previous local copy in the app sandbox for recovery. These backups are not uploaded or shared automatically. Deleting the app removes these local files.

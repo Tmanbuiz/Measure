@@ -55,7 +55,7 @@ enum ReadingQuality {
         case .noSurface: return String(localized: "No surface")
         case .poor: return String(localized: "Rough")
         case .fair: return String(localized: "OK")
-        case .good: return String(localized: "Precise")
+        case .good: return String(localized: "Stable")
         }
     }
 }
@@ -1016,6 +1016,7 @@ enum PhotoAnnotator {
     static func annotate(_ image: UIImage, labels: [ScreenLabel], viewSize: CGSize) -> UIImage {
         guard viewSize.width > 0, !labels.isEmpty else { return image }
         let factor = image.size.width / viewSize.width
+        let factorY = image.size.height / viewSize.height
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
         return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
@@ -1027,7 +1028,7 @@ enum PhotoAnnotator {
             for label in labels {
                 let text = label.text as NSString
                 let size = text.size(withAttributes: attributes)
-                let centre = CGPoint(x: label.position.x * factor, y: label.position.y * factor)
+                let centre = CGPoint(x: label.position.x * factor, y: label.position.y * factorY)
                 let box = CGRect(x: centre.x - size.width / 2 - 8 * factor, y: centre.y - size.height / 2 - 4 * factor,
                                  width: size.width + 16 * factor, height: size.height + 8 * factor)
                 UIColor.black.withAlphaComponent(0.72).setFill()

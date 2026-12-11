@@ -192,7 +192,7 @@ struct MeasureScreen: View {
     }
 
     private var fitButtons: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 8) {
             CircleButton(symbol: "slider.horizontal.3", label: String(localized: "Change size")) {
                 choosingFitSize = true
             }
@@ -225,9 +225,10 @@ struct MeasureScreen: View {
         engine.annotatedSnapshot { image in
             let photo = image.flatMap { store.savePhoto($0) }
             guard let record = engine.lastRecord(title: title, photoFile: photo) else { return }
-            store.add(record)
-            settings.success()
-            showToast(String(localized: "Measurement saved"))
+            if store.add(record) {
+                settings.success()
+                showToast(String(localized: "Measurement saved"))
+            }
         }
     }
 
@@ -454,6 +455,9 @@ struct FitPanel: View {
                 Text(name)
                     .font(.headline)
                 Text("\(settings.length(size.x)) wide · \(settings.length(size.z)) deep · \(settings.length(size.y)) high")
+                Text("Visual guide only. Does not detect collisions or clearance.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
