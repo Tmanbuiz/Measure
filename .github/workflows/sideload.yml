@@ -1,0 +1,48 @@
+name: Sideload IPA
+# Builds an unsigned .ipa to install with AltStore, SideStore or Sideloadly, which sign it with your own
+# Apple ID when you install it. Runs on every push to main and from the Actions tab ("Run workflow").
+# The newest build replaces the previous one on the "Sideload build" release, so the download link
+# never changes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sideload
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Generate the Xcode project
+        run: python3 Scripts/generate_project.py
+      - name: Build the app (unsigned)
+        run: >-
+          set -o pipefail; mkdir -p build/logs; xcodebuild -project WianTribeMeasure.xcodeproj -scheme WianTribeMeasure
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device
+          CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/ipa.log
+      - name: Package the .ipa
+        run: |
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/WianTribeMeasure.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../WianTribeMeasure.ipa Payload)
+          ls -l build/WianTribeMeasure.ipa
+          shasum -a 256 build/WianTribeMeasure.ipa
+      - name: Publish on the "Sideload build" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete sideload --cleanup-tag --yes 2>/dev/null || true
+          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/ipa/Payload/WianTribeMeasure.app/Info.plist)
+          gh release create sideload build/WianTribeMeasure.ipa --target "$GITHUB_SHA" --prerelease \
+            --title "Sideload build $version ($GITHUB_RUN_NUMBER)" \
+            --notes "Unsigned build of commit ${GITHUB_SHA:0:7}. Install it with AltStore, SideStore or Sideloadly, which sign it with your Apple ID. See docs/SIDELOAD.md."
+          echo "::notice title=IPA ready::https://github.com/${GITHUB_REPOSITORY}/releases/download/sideload/WianTribeMeasure.ipa"
+      - name: Report compiler errors
+        if: failure()
+        run: python3 Scripts/report_build.py build/logs
