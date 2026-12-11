@@ -32,9 +32,14 @@ final class AppStore: ObservableObject {
 
     // MARK: Measurements
 
-    func add(_ record: MeasurementRecord) {
+    @discardableResult
+    func add(_ record: MeasurementRecord) -> Bool {
         measurements.insert(record, at: 0)
-        save(measurements, to: "measurements.json")
+        guard save(measurements, to: "measurements.json") else {
+            measurements.removeAll { $0.id == record.id }
+            return false
+        }
+        return true
     }
 
     func rename(_ record: MeasurementRecord, to title: String) {
@@ -44,36 +49,49 @@ final class AppStore: ObservableObject {
     }
 
     func deleteMeasurements(at offsets: IndexSet) {
-        for index in offsets {
-            if let file = measurements[index].photoFile {
-                try? FileManager.default.removeItem(at: photoURL(file))
-            }
-        }
+        let before = measurements
+        let files = offsets.compactMap { before.indices.contains($0) ? before[$0].photoFile : nil }
         measurements.remove(atOffsets: offsets)
-        save(measurements, to: "measurements.json")
+        guard save(measurements, to: "measurements.json") else {
+            measurements = before
+            return
+        }
+        for file in files { try? FileManager.default.removeItem(at: photoURL(file)) }
     }
 
     // MARK: Windows
 
-    func save(window: SavedWindow) {
+    @discardableResult
+    func save(window: SavedWindow) -> Bool {
+        let original = windows
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
             windows[index] = window
         } else {
             windows.insert(window, at: 0)
         }
-        save(windows, to: "windows.json")
+        guard save(windows, to: "windows.json") else {
+            windows = original
+            return false
+        }
+        return true
     }
 
     func deleteWindows(at offsets: IndexSet) {
+        let before = windows
         windows.remove(atOffsets: offsets)
-        save(windows, to: "windows.json")
+        if !save(windows, to: "windows.json") { windows = before }
     }
 
     // MARK: Rooms
 
-    func add(room: RoomRecord) {
+    @discardableResult
+    func add(room: RoomRecord) -> Bool {
         rooms.insert(room, at: 0)
-        save(rooms, to: "rooms.json")
+        guard save(rooms, to: "rooms.json") else {
+            rooms.removeAll { $0.id == room.id }
+            return false
+        }
+        return true
     }
 
     func rename(room: RoomRecord, to name: String) {
@@ -83,13 +101,14 @@ final class AppStore: ObservableObject {
     }
 
     func deleteRooms(at offsets: IndexSet) {
-        for index in offsets {
-            if let file = rooms[index].modelFile {
-                try? FileManager.default.removeItem(at: modelURL(file))
-            }
-        }
+        let before = rooms
+        let files = offsets.compactMap { before.indices.contains($0) ? before[$0].modelFile : nil }
         rooms.remove(atOffsets: offsets)
-        save(rooms, to: "rooms.json")
+        guard save(rooms, to: "rooms.json") else {
+            rooms = before
+            return
+        }
+        for file in files { try? FileManager.default.removeItem(at: modelURL(file)) }
     }
 
     // MARK: Files
@@ -104,7 +123,10 @@ final class AppStore: ObservableObject {
 
     /// Saves a photo and returns its file name.
     func savePhoto(_ image: UIImage) -> String? {
-        guard let data = image.jpegData(compressionQuality: 0.8) else { return nil }
+        guard let data = image.jpegData(compressionQuality: 0.8) else {
+            storageError = "Could not encode the measurement photo."
+            return nil
+        }
         let name = UUID().uuidString + ".jpg"
         do {
             try data.write(to: photoURL(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
