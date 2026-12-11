@@ -367,3 +367,14 @@
 "Visual guide only. Does not detect collisions or clearance." = "Guide visuel uniquement. Ne détecte pas les collisions ni les dégagements.";
 "Point at the floor until it is detected." = "Pointez vers le sol jusqu’à ce qu’il soit détecté.";
 "Your measurements, windows and room scans show up here." = "Vos mesures, fenêtres et pièces numérisées apparaîtront ici.";
+
+"Edit window measurements and style" = "Modifier les dimensions et le style de la fenêtre";
+"Update this window" = "Mettre à jour cette fenêtre";
+"Measure outside edge to outside edge. Heights are measured upward from the floor." = "Mesurez d’un bord extérieur à l’autre. Les hauteurs se mesurent à partir du sol.";
+"Stop using this project for new work" = "Ne plus utiliser ce projet pour les nouvelles mesures";
+"Paste a product size or enter the panel width and length to see a recommendation." = "Collez les dimensions d’un produit ou saisissez la largeur et la longueur d’un panneau pour obtenir une recommandation.";
+"Share measurement report (PDF)" = "Partager le rapport de mesure (PDF)";
+"Share window shopping plan (PDF)" = "Partager le plan d’achat de rideaux (PDF)";
+"Measurement saved without a photo" = "Mesure enregistrée sans photo";
+"Make this the current project, then measure or scan." = "Activez ce projet, puis mesurez ou numérisez.";
+"Measure the same thing again" = "Mesurez de nouveau le même objet";

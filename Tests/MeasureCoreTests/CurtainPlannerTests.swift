@@ -152,6 +152,20 @@ final class ListingParseTests: XCTestCase {
         XCTAssertNil(ListingSize.parse("5000 mm x 7000 mm"))
     }
 
+    func testRetailerWordingWithWideAndLongLabels() throws {
+        let listing = try XCTUnwrap(ListingSize.parse("52 inches wide x 90 inches long (2 panels)"))
+        XCTAssertEqual(listing.panelWidthInches, 52, accuracy: 0.0001)
+        XCTAssertEqual(listing.panelLengthInches, 90, accuracy: 0.0001)
+    }
+
+    func testListingOptionsIncludeRecommendedLargePackCount() {
+        let window = WindowMeasurements(frameWidth: 5, frameTopHeight: 2.3)
+        let check = CurtainPlanner.check(ListingSize(panelWidthInches: 42, panelLengthInches: 84),
+                                         window: window, preferences: CurtainPreferences())
+        XCTAssertGreaterThan(check.packsNeeded, 4)
+        XCTAssertTrue(check.packOptions.contains { $0.packs == check.packsNeeded })
+    }
+
     func testNoSize() {
         XCTAssertNil(ListingSize.parse("Blue beige curtains"))
     }

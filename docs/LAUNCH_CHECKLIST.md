@@ -38,3 +38,5 @@ An Apple Developer account, signing configuration, real iPhone testing, and an e
 - [ ] Save a measurement, window plan and room scan to the active project.
 - [ ] Move older saved items between projects with Library context menus.
 - [ ] Rename a project, relaunch the app, and verify all associations remain intact.
+
+- [ ] Verify `https://wiantribe.com/measure` and `https://wiantribe.com/measure/privacy` are live and show Measure-specific information; do not use the general website privacy policy as a substitute without reviewing it.

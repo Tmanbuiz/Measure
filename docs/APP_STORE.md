@@ -6,9 +6,9 @@ What to enter in App Store Connect for WianTribe Measure, once TestFlight works 
 
 | Field | Value |
 | --- | --- |
-| Support URL | https://wiantribe.com/measure |
-| Privacy Policy URL | https://wiantribe.com/measure/privacy |
-| Marketing URL (optional) | https://wiantribe.com/measure |
+| Support URL | Proposed: https://wiantribe.com/measure — **verify the page loads before submission** |
+| Privacy Policy URL | Proposed: https://wiantribe.com/measure/privacy — **publish and verify the app-specific privacy notice first** |
+| Marketing URL (optional) | Proposed: https://wiantribe.com/measure — verify before entering in App Store Connect |
 
 ## App Privacy
 
@@ -28,3 +28,7 @@ They show the Home dashboard, window helper, curtain results, listing check, a r
 
 - Primary category: **Utilities**. Secondary: **Lifestyle** (optional).
 - Age rating: answer **None** to every question; the app has no user content, web access or purchases.
+
+## Launch copy
+
+Prepared English and French-Canadian titles, descriptions, searchable keywords and screenshot headlines are in [APP_STORE_COPY.md](APP_STORE_COPY.md). Final copy must match the submitted build and its real-device screenshots.

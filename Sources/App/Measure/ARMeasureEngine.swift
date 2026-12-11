@@ -277,7 +277,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
                 announce(String(localized: "Start point placed. Now aim at the end."))
             }
         case .height:
-            guard let floorY else { return false }
+            guard let floorY, point.y > floorY + 0.005 else { return false }
             finish(kind: .height, points: [point, point.withY(floorY)])
         case .area:
             if snapsToStart, inProgress.count >= 3 {

@@ -57,7 +57,7 @@ struct MeasureScreen: View {
             Button("Save") { save() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It's saved with a photo that shows the sizes, under Saved.")
+            Text("The reading is saved to Library, with an annotated photo when the camera snapshot succeeds.")
         }
         .sheet(item: $sharedPhoto) { photo in
             PhotoShareSheet(photo: photo)
@@ -229,7 +229,9 @@ struct MeasureScreen: View {
             guard let record = engine.lastRecord(title: title, photoFile: photo) else { return }
             if store.add(record) {
                 settings.success()
-                showToast(String(localized: "Measurement saved"))
+                showToast(photo == nil
+                    ? String(localized: "Measurement saved without a photo")
+                    : String(localized: "Measurement saved"))
             }
         }
     }
