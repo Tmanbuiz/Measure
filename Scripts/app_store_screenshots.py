@@ -55,7 +55,7 @@ try:
     run("xcrun", "simctl", "install", device, str(APP))
     run("xcrun", "simctl", "status_bar", device, "override", "--time", "9:41", "--dataNetwork", "wifi",
         "--wifiMode", "active", "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4",
-        "--operatorName", "", "--batteryState", "charged", "--batteryLevel", "100")
+        "--operatorName", "", "--batteryState", "discharging", "--batteryLevel", "100")
     first = True
     for language, locale in LANGUAGES:
         for number, scene in enumerate(SCENES, start=1):
