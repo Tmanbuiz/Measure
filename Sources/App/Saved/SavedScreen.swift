@@ -5,15 +5,38 @@ struct SavedScreen: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var settings: AppSettings
     @State private var showSettings = false
+    @State private var showCreateProject = false
+    @State private var projectName = ""
 
     var body: some View {
         NavigationStack {
             Group {
-                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty {
+                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty && store.projects.isEmpty {
                     ContentUnavailableView("Nothing saved yet", systemImage: "tray",
                                            description: Text("Your measurements, windows and room scans show up here."))
                 } else {
                     List {
+                        if !store.projects.isEmpty {
+                            Section("Projects") {
+                                ForEach(store.projects) { project in
+                                    NavigationLink {
+                                        ProjectDetailView(projectID: project.id)
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "folder.fill")
+                                                .foregroundStyle(Theme.accent)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(project.name).font(.headline)
+                                                if store.activeProjectID == project.id {
+                                                    Text("Current project")
+                                                        .font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if !store.rooms.isEmpty {
                             Section("Rooms") {
                                 ForEach(store.rooms) { room in
@@ -58,6 +81,13 @@ struct SavedScreen: View {
             }
             .navigationTitle("Library")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        projectName = ""
+                        showCreateProject = true
+                    } label: { Image(systemName: "folder.badge.plus") }
+                        .accessibilityLabel("Create a project")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSettings = true
@@ -69,6 +99,13 @@ struct SavedScreen: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .alert("New project", isPresented: $showCreateProject) {
+                TextField("Project name", text: $projectName)
+                Button("Create") { _ = store.createProject(name: projectName) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Future measurements, windows and room scans will be saved to this project until you change it.")
             }
         }
     }

@@ -19,6 +19,13 @@ struct DashboardScreen: View {
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     Text("Measure, plan, and check what fits—without the guesswork.")
                         .font(.subheadline).foregroundStyle(.secondary)
+                    if let project = store.activeProject {
+                        Label("Saving to: \(project.name)", systemImage: "folder.fill")
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .foregroundStyle(Theme.accent)
+                            .background(Theme.accent.opacity(0.10), in: Capsule())
+                    }
 
                     Button(action: onMeasure) {
                         VStack(alignment: .leading, spacing: 14) {

@@ -6,6 +6,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var measurements: [MeasurementRecord] = []
     @Published private(set) var windows: [SavedWindow] = []
     @Published private(set) var rooms: [RoomRecord] = []
+    @Published private(set) var projects: [MeasureProject] = []
+    @Published private(set) var activeProjectID: UUID?
     @Published private(set) var storageError: String?
     private var protectedFiles = Set<String>()
 
@@ -28,13 +30,53 @@ final class AppStore: ObservableObject {
         measurements = load("measurements.json") ?? []
         windows = load("windows.json") ?? []
         rooms = load("rooms.json") ?? []
+        projects = load("projects.json") ?? []
+        if let text = UserDefaults.standard.string(forKey: "activeMeasureProject"),
+           let id = UUID(uuidString: text), projects.contains(where: { $0.id == id }) {
+            activeProjectID = id
+        }
     }
+
+    var activeProject: MeasureProject? {
+        projects.first { $0.id == activeProjectID }
+    }
+
+    func selectProject(_ id: UUID?) {
+        guard id == nil || projects.contains(where: { $0.id == id }) else { return }
+        activeProjectID = id
+        UserDefaults.standard.set(id?.uuidString, forKey: "activeMeasureProject")
+    }
+
+    @discardableResult
+    func createProject(name: String) -> Bool {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return false }
+        let project = MeasureProject(name: title)
+        projects.insert(project, at: 0)
+        guard save(projects, to: "projects.json") else {
+            projects.removeAll { $0.id == project.id }
+            return false
+        }
+        selectProject(project.id)
+        return true
+    }
+
+    func renameProject(_ id: UUID, to name: String) {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        let before = projects
+        projects[index].name = title
+        if !save(projects, to: "projects.json") { projects = before }
+    }
+
 
     // MARK: Measurements
 
     @discardableResult
     func add(_ record: MeasurementRecord) -> Bool {
-        measurements.insert(record, at: 0)
+        var tagged = record
+        if tagged.projectID == nil { tagged.projectID = activeProjectID }
+        measurements.insert(tagged, at: 0)
         guard save(measurements, to: "measurements.json") else {
             measurements.removeAll { $0.id == record.id }
             return false
@@ -63,11 +105,13 @@ final class AppStore: ObservableObject {
 
     @discardableResult
     func save(window: SavedWindow) -> Bool {
+        var tagged = window
+        if tagged.projectID == nil { tagged.projectID = activeProjectID }
         let original = windows
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
-            windows[index] = window
+            windows[index] = tagged
         } else {
-            windows.insert(window, at: 0)
+            windows.insert(tagged, at: 0)
         }
         guard save(windows, to: "windows.json") else {
             windows = original
@@ -86,7 +130,9 @@ final class AppStore: ObservableObject {
 
     @discardableResult
     func add(room: RoomRecord) -> Bool {
-        rooms.insert(room, at: 0)
+        var tagged = room
+        if tagged.projectID == nil { tagged.projectID = activeProjectID }
+        rooms.insert(tagged, at: 0)
         guard save(rooms, to: "rooms.json") else {
             rooms.removeAll { $0.id == room.id }
             return false
