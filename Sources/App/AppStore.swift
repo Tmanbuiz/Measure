@@ -6,6 +6,10 @@ final class AppStore: ObservableObject {
     @Published private(set) var measurements: [MeasurementRecord] = []
     @Published private(set) var windows: [SavedWindow] = []
     @Published private(set) var rooms: [RoomRecord] = []
+    @Published private(set) var storageError: String?
+    private var protectedFiles = Set<String>()
+
+    func clearStorageError() { storageError = nil }
 
     let folder: URL
     /// True for App Store screenshots: shows sample data and never writes to disk.
@@ -106,6 +110,7 @@ final class AppStore: ObservableObject {
             try data.write(to: photoURL(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return name
         } catch {
+            storageError = "Could not save the measurement photo: \(error.localizedDescription)"
             return nil
         }
     }
@@ -124,17 +129,46 @@ final class AppStore: ObservableObject {
 
     private func load<T: Decodable>(_ name: String) -> T? {
         let url = folder.appendingPathComponent(name)
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(T.self, from: data)
+        do {
+            return try decoder.decode(T.self, from: Data(contentsOf: url))
+        } catch {
+            let backup = folder.appendingPathComponent(name + ".backup")
+            if let data = try? Data(contentsOf: backup),
+               let recovered = try? decoder.decode(T.self, from: data) {
+                storageError = "\(name) was unreadable. A previous backup has been recovered; check your saved work."
+                return recovered
+            }
+            protectedFiles.insert(name)
+            storageError = "\(name) is unreadable. The original file is preserved and cannot be overwritten."
+            return nil
+        }
     }
 
-    private func save<T: Encodable>(_ value: T, to name: String) {
-        guard !isSample else { return }
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(value) else { return }
-        try? data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    @discardableResult
+    private func save<T: Encodable>(_ value: T, to name: String) -> Bool {
+        if isSample { return true }
+        guard !protectedFiles.contains(name) else {
+            storageError = "\(name) cannot be overwritten until its existing data is recovered."
+            return false
+        }
+        let url = folder.appendingPathComponent(name)
+        let backup = folder.appendingPathComponent(name + ".backup")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(value)
+            if FileManager.default.fileExists(atPath: url.path) {
+                try Data(contentsOf: url).write(to: backup,
+                    options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            storageError = "Could not save \(name): \(error.localizedDescription)"
+            return false
+        }
     }
 }
