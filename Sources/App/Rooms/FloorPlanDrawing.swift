@@ -180,7 +180,7 @@ enum FloorPlanPDF {
                 name.draw(at: CGPoint(x: legendX + 28, y: legendY), withAttributes: detailAttributes)
                 legendX += 28 + name.size(withAttributes: detailAttributes).width + 22
             }
-            let footer = "Measured with WianTribe Measure. Phone scans are close but not exact; check key sizes with a tape measure." as NSString
+            let footer = String(localized: "Measured with WianTribe Measure. Phone scans are close but not exact; check key sizes with a tape measure.") as NSString
             footer.draw(at: CGPoint(x: 40, y: page.height - 34), withAttributes: [
                 .font: UIFont.systemFont(ofSize: 9),
                 .foregroundColor: UIColor.gray

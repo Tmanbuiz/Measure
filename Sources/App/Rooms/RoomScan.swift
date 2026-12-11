@@ -41,7 +41,7 @@ struct RoomScanView: View {
                     Spacer()
                     if controller.result != nil {
                         Button("Save") {
-                            name = "Room \(store.rooms.count + 1)"
+                            name = String(localized: "Room \(String(store.rooms.count + 1))")
                             askName = true
                         }
                         .buttonStyle(.borderedProminent)
@@ -86,7 +86,7 @@ struct RoomScanView: View {
             modelFile = nil
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let record = RoomRecord(id: id, name: trimmed.isEmpty ? "Room" : trimmed, plan: RoomPlanConverter.plan(from: room),
+        let record = RoomRecord(id: id, name: trimmed.isEmpty ? String(localized: "Room") : trimmed, plan: RoomPlanConverter.plan(from: room),
                                 modelFile: modelFile)
         store.add(room: record)
         settings.success()

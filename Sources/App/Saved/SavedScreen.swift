@@ -34,7 +34,7 @@ struct SavedScreen: View {
                                     } label: {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(window.name).font(.headline)
-                                            Text("\(settings.length(window.measurements.frameWidth)) wide · \(window.preferences.style.title)")
+                                            Text("\(settings.length(window.measurements.frameWidth)) wide · \(window.preferences.style.localizedTitle)")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -146,7 +146,7 @@ struct MeasurementDetailView: View {
                 VStack(spacing: 4) {
                     if record.kind == .area {
                         ReadingView(value: settings.area(record.value),
-                                    other: LengthFormat.area(record.value, system: settings.unitSystem.other),
+                                    other: settings.otherArea(record.value),
                                     caption: record.kind.localizedTitle)
                     } else {
                         ReadingView(value: settings.length(record.value), other: settings.otherLength(record.value),
@@ -164,7 +164,7 @@ struct MeasurementDetailView: View {
                     LabeledContent("Up or down", value: settings.length(vertical))
                 }
                 if let angle = record.angleFromLevel {
-                    LabeledContent("Angle from level", value: String(format: "%.1f°", angle))
+                    LabeledContent("Angle from level", value: angle.decimal(1) + "°")
                 }
                 if let above = record.aboveFloor {
                     LabeledContent("Above the floor", value: settings.length(above))
@@ -176,7 +176,7 @@ struct MeasurementDetailView: View {
                     LabeledContent("Readings averaged", value: String(samples))
                     LabeledContent("Spread", value: "± \(settings.length(spread))")
                 }
-                LabeledContent("Saved", value: record.date.formatted(date: .long, time: .shortened))
+                LabeledContent("Saved on", value: record.date.formatted(date: .long, time: .shortened))
             }
             Section {
                 if let file = record.photoFile, let image = store.photo(named: file) {
@@ -240,7 +240,7 @@ struct SavedWindowView: View {
                 if let heater = window.measurements.heaterTopHeight {
                     LabeledContent("Top of heater", value: settings.bothLengths(heater))
                 }
-                LabeledContent("Style", value: "\(window.preferences.style.title), \(window.preferences.heading.title.lowercased())")
+                LabeledContent("Style", value: "\(window.preferences.style.localizedTitle), \(window.preferences.heading.localizedTitle.lowercased())")
             }
             CurtainResultsSections(measurements: window.measurements, preferences: window.preferences)
             Section {

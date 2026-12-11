@@ -8,10 +8,19 @@ final class AppStore: ObservableObject {
     @Published private(set) var rooms: [RoomRecord] = []
 
     let folder: URL
+    /// True for App Store screenshots: shows sample data and never writes to disk.
+    private let isSample: Bool
 
     init() {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         folder = documents ?? FileManager.default.temporaryDirectory
+        isSample = ScreenshotScene.current != nil
+        if isSample {
+            measurements = SampleData.measurements
+            windows = SampleData.windows
+            rooms = [SampleData.livingRoom]
+            return
+        }
         measurements = load("measurements.json") ?? []
         windows = load("windows.json") ?? []
         rooms = load("rooms.json") ?? []
@@ -122,6 +131,7 @@ final class AppStore: ObservableObject {
     }
 
     private func save<T: Encodable>(_ value: T, to name: String) {
+        guard !isSample else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(value) else { return }

@@ -46,17 +46,37 @@ final class AppSettings: ObservableObject {
         _haptics = Published(initialValue: defaults.object(forKey: Keys.haptics) as? Bool ?? true)
         _snapToEdges = Published(initialValue: defaults.object(forKey: Keys.snapToEdges) as? Bool ?? true)
         _showMagnifier = Published(initialValue: defaults.object(forKey: Keys.showMagnifier) as? Bool ?? true)
-        _hasSeenTutorial = Published(initialValue: defaults.bool(forKey: Keys.hasSeenTutorial))
+        if let scene = ScreenshotScene.current {
+            _hasSeenTutorial = Published(initialValue: scene != .tutorial)
+        } else {
+            _hasSeenTutorial = Published(initialValue: defaults.bool(forKey: Keys.hasSeenTutorial))
+        }
+    }
+
+    /// Decimal separator from the phone's region, unit names from the app's language ("in" or "po").
+    var lengthStyle: LengthStyle {
+        LengthStyle(decimalSeparator: Locale.current.decimalSeparator ?? ".",
+                    inchName: String(localized: "in"),
+                    footName: String(localized: "ft"))
     }
 
     /// The length in the chosen units.
     func length(_ metres: Double) -> String {
-        LengthFormat.string(metres, system: unitSystem, fraction: inchFraction)
+        LengthFormat.string(metres, system: unitSystem, fraction: inchFraction, style: lengthStyle)
     }
 
     /// The same length in the other units, shown smaller underneath.
     func otherLength(_ metres: Double) -> String {
-        LengthFormat.string(metres, system: unitSystem.other, fraction: inchFraction)
+        LengthFormat.string(metres, system: unitSystem.other, fraction: inchFraction, style: lengthStyle)
+    }
+
+    /// Inches only, as curtain sizes are sold: "84 in".
+    func inches(_ metres: Double, fraction: Int = 8) -> String {
+        LengthFormat.inches(metres, fraction: fraction, style: lengthStyle)
+    }
+
+    func centimetres(_ metres: Double) -> String {
+        LengthFormat.centimetres(metres, style: lengthStyle)
     }
 
     /// Both units, such as "2.35 m · 7′ 8½″".
@@ -66,13 +86,17 @@ final class AppSettings: ObservableObject {
 
     /// Centimetres and inches together, for curtain and rod sizes: "226 cm (89 in)".
     func productSize(_ metres: Double) -> String {
-        let cm = LengthFormat.centimetres(metres)
-        let inches = LengthFormat.inches(metres, fraction: 4)
-        return unitSystem == .metric ? "\(cm) (\(inches))" : "\(inches) (\(cm))"
+        let cm = centimetres(metres)
+        let inchText = inches(metres, fraction: 4)
+        return unitSystem == .metric ? "\(cm) (\(inchText))" : "\(inchText) (\(cm))"
     }
 
     func area(_ squareMetres: Double) -> String {
-        LengthFormat.area(squareMetres, system: unitSystem)
+        LengthFormat.area(squareMetres, system: unitSystem, style: lengthStyle)
+    }
+
+    func otherArea(_ squareMetres: Double) -> String {
+        LengthFormat.area(squareMetres, system: unitSystem.other, style: lengthStyle)
     }
 
     /// A length as VoiceOver should say it, with the units in full words: "1.96 metres".
@@ -104,7 +128,7 @@ final class AppSettings: ObservableObject {
     }
 
     func bothAreas(_ squareMetres: Double) -> String {
-        "\(LengthFormat.area(squareMetres, system: unitSystem)) · \(LengthFormat.area(squareMetres, system: unitSystem.other))"
+        "\(area(squareMetres)) · \(otherArea(squareMetres))"
     }
 
     func tap() {
@@ -133,7 +157,7 @@ struct SettingsView: View {
                 Section("Units") {
                     Picker("Show lengths in", selection: $settings.unitSystem) {
                         ForEach(UnitSystem.allCases) { system in
-                            Text(system.title).tag(system)
+                            Text(system.localizedTitle).tag(system)
                         }
                     }
                     Picker("Inch precision", selection: $settings.inchFraction) {

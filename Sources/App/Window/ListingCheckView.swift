@@ -11,9 +11,15 @@ struct ListingCheckView: View {
     @State private var length: Double? = 84
     @State private var panelsPerPack = 2
 
-    init(measurements: WindowMeasurements, preferences: CurtainPreferences) {
+    init(measurements: WindowMeasurements, preferences: CurtainPreferences, initialText: String = "") {
         self.measurements = measurements
         self.preferences = preferences
+        _pasted = State(initialValue: initialText)
+        if let size = ListingSize.parse(initialText) {
+            _width = State(initialValue: size.panelWidthInches)
+            _length = State(initialValue: size.panelLengthInches)
+            _panelsPerPack = State(initialValue: size.panelsPerPack)
+        }
     }
 
     var body: some View {
@@ -49,13 +55,13 @@ struct ListingCheckView: View {
                                                              panelsPerPack: panelsPerPack),
                                                  window: measurements, preferences: preferences)
                 Section {
-                    Text("Buy \(check.packsNeeded) \(check.packsNeeded == 1 ? "pack" : "packs") (\(check.panelsNeeded) panels)")
+                    Text("Buy \(check.packsNeeded) packs (\(check.panelsNeeded) panels)")
                         .font(.title3.weight(.bold))
                     ForEach(check.packOptions) { option in
                         HStack {
-                            Text("\(option.packs) \(option.packs == 1 ? "pack" : "packs") · \(option.panels) panels")
+                            Text("\(option.packs) packs · \(option.panels) panels")
                             Spacer()
-                            Text("\(String(format: "%.1f", option.fullness))× fullness")
+                            Text("\(option.fullness.decimal(1))× fullness")
                                 .foregroundStyle(.secondary)
                             if !option.closesAcrossRod {
                                 Text("won't close")
@@ -68,12 +74,12 @@ struct ListingCheckView: View {
                 } header: {
                     Text("How many to buy")
                 } footer: {
-                    Text("Based on \(String(format: "%.1f", preferences.fullness))× fullness for a \(settings.length(measurements.frameWidth)) wide window.")
+                    Text("Based on \(preferences.fullness.decimal(1))× fullness for a \(settings.length(measurements.frameWidth)) wide window.")
                 }
 
                 Section("Where it ends") {
                     HStack {
-                        Text("\(LengthFormat.inches(check.length.lengthMetres)) long")
+                        Text("\(settings.inches(check.length.lengthMetres)) long")
                             .font(.headline)
                         Spacer()
                         FitBadge(fit: check.length.fit)
@@ -87,7 +93,7 @@ struct ListingCheckView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func inchRow(_ title: String, value: Binding<Double?>) -> some View {
+    private func inchRow(_ title: LocalizedStringKey, value: Binding<Double?>) -> some View {
         HStack {
             Text(title)
             Spacer()
@@ -104,12 +110,13 @@ struct ListingCheckView: View {
         let above = option.rodTop - measurements.frameTopHeight
         switch option.fit {
         case .best, .good:
-            let rod = above < 0.005 ? "level with the top of the frame" : "\(settings.length(above)) above the frame"
-            return "Put the top of the rod \(settings.productSize(option.rodTop)) from the floor (\(rod)). The curtains will end \(settings.hemDescription(option.hemHeight))."
+            let rod = above < 0.005 ? String(localized: "level with the top of the frame")
+                : String(localized: "\(settings.length(above)) above the frame")
+            return String(localized: "Put the top of the rod \(settings.productSize(option.rodTop)) from the floor (\(rod)). The curtains will end \(settings.hemDescription(option.hemHeight)).")
         case .tooShort:
-            return "Too short for the style you chose. Even with the rod at the top of the frame, they'd end \(settings.hemDescription(option.hemHeight))."
+            return String(localized: "Too short for the style you chose. Even with the rod at the top of the frame, they'd end \(settings.hemDescription(option.hemHeight)).")
         case .tooLong:
-            return "Too long. Even with the rod as high as it can go (\(settings.length(option.rodTop)) up), they'd end \(settings.hemDescription(option.hemHeight))."
+            return String(localized: "Too long. Even with the rod as high as it can go (\(settings.length(option.rodTop)) up), they'd end \(settings.hemDescription(option.hemHeight)).")
         }
     }
 }

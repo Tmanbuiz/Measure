@@ -41,6 +41,28 @@ jobs:
           -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/simulator.log
       - name: Launch in simulator
         run: python3 Scripts/simulator_smoke.py
+      - name: Check French translations
+        continue-on-error: true
+        run: >-
+          set -o pipefail; xcodebuild -exportLocalizations -project WianTribeMeasure.xcodeproj
+          -localizationPath build/loc -exportLanguage fr -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+          > build/loc-export.log 2>&1 || { tail -40 build/loc-export.log; exit 1; };
+          python3 Scripts/check_translations.py build/loc
+      - name: Take App Store screenshots
+        id: screenshots
+        continue-on-error: true
+        run: python3 Scripts/app_store_screenshots.py
+      - name: Publish App Store screenshots
+        if: steps.screenshots.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete screenshots --cleanup-tag --yes 2>/dev/null || true
+          gh release create screenshots build/screenshots/*.png --target "$GITHUB_SHA" --prerelease \
+            --title "App Store screenshots" \
+            --notes "6.9-inch iPhone screenshots in English and French from commit ${GITHUB_SHA:0:7}, made by Scripts/app_store_screenshots.py with sample data."
+          echo "::notice title=Screenshots ready::https://github.com/${GITHUB_REPOSITORY}/releases/tag/screenshots"
       - name: Publish the sideload .ipa
         if: github.ref == 'refs/heads/main'
         env:

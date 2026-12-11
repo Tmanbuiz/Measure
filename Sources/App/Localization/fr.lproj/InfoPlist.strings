@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "WianTribe Measure";
+"NSCameraUsageDescription" = "WianTribe Measure utilise la caméra et le capteur LiDAR pour mesurer des longueurs, des fenêtres et des pièces. Rien ne quitte votre iPhone.";
+"NSPhotoLibraryAddUsageDescription" = "Vous permet d'enregistrer les photos de vos mesures dans votre photothèque.";

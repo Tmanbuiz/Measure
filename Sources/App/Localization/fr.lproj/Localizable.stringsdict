@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld packs of 2</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@ de 2</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld paquet</string>
+			<key>other</key>
+			<string>%lld paquets</string>
+		</dict>
+	</dict>
+	<key>%lld packs · %lld panels</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@ · %#@panels@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld paquet</string>
+			<key>other</key>
+			<string>%lld paquets</string>
+		</dict>
+		<key>panels</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld panneau</string>
+			<key>other</key>
+			<string>%lld panneaux</string>
+		</dict>
+	</dict>
+	<key>%lld walls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@walls@</string>
+		<key>walls</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld mur</string>
+			<key>other</key>
+			<string>%lld murs</string>
+		</dict>
+	</dict>
+	<key>Buy %lld packs (%lld panels)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Acheter %#@packs@ (%#@panels@)</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld paquet</string>
+			<key>other</key>
+			<string>%lld paquets</string>
+		</dict>
+		<key>panels</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld panneau</string>
+			<key>other</key>
+			<string>%lld panneaux</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
