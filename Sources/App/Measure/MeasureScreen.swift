@@ -86,6 +86,8 @@ struct MeasureScreen: View {
                 }
             }
             .pickerStyle(.segmented)
+            .padding(6)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
             HStack(spacing: 8) {
                 QualityBadge(quality: engine.quality)
@@ -578,10 +580,17 @@ struct CircleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .frame(width: 50, height: 50)
-                .background(.ultraThinMaterial, in: Circle())
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: Circle())
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+            .frame(width: 50)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -611,7 +620,7 @@ struct AddPointButton: View {
             }
             .foregroundStyle(.black)
             .frame(width: 74, height: 74)
-            .background(Circle().fill(Color.white))
+            .background(Circle().fill(Theme.accent))
             .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
         }
         .buttonStyle(.plain)

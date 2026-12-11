@@ -160,7 +160,16 @@ final class AppStore: ObservableObject {
             let backup = folder.appendingPathComponent(name + ".backup")
             if let data = try? Data(contentsOf: backup),
                let recovered = try? decoder.decode(T.self, from: data) {
-                storageError = "\(name) was unreadable. A previous backup has been recovered; check your saved work."
+                let corruptCopy = folder.appendingPathComponent(name + ".corrupt-" + UUID().uuidString)
+                do {
+                    // Preserve the damaged primary before making the good backup current.
+                    try FileManager.default.copyItem(at: url, to: corruptCopy)
+                    try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                    storageError = "\(name) was recovered from a previous backup. Check your saved work."
+                } catch {
+                    protectedFiles.insert(name)
+                    storageError = "\(name) was recovered in memory, but could not be restored to disk. Do not close the app before exporting your data."
+                }
                 return recovered
             }
             protectedFiles.insert(name)
