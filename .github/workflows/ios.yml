@@ -1,0 +1,50 @@
+name: Build iPhone app
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: measure-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    # Same Mac and Xcode as the TestFlight upload, so problems show up here first.
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check toolchain
+        run: |
+          mkdir -p build/logs
+          xcodebuild -version | tee build/logs/toolchain.log
+          echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ') / iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+      - name: Test measuring and curtain maths
+        run: set -o pipefail; swift test --jobs 2 2>&1 | tee build/logs/swift-test.log
+      - name: Generate Xcode project
+        run: python3 Scripts/generate_project.py
+      - name: Build for iPhone (unsigned)
+        run: >-
+          set -o pipefail; xcodebuild -project WianTribeMeasure.xcodeproj -scheme WianTribeMeasure
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS'
+          -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/device.log
+      - name: Build for simulator
+        run: >-
+          set -o pipefail; xcodebuild -project WianTribeMeasure.xcodeproj -scheme WianTribeMeasure
+          -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/simulator.log
+      - name: Launch in simulator
+        run: python3 Scripts/simulator_smoke.py
+      - name: Report compiler errors and warnings
+        if: always()
+        run: python3 Scripts/report_build.py build/logs
+      - name: Upload simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-screenshot
+          path: build/output/
+          if-no-files-found: ignore
+          retention-days: 7

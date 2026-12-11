@@ -1,0 +1,252 @@
+import SwiftUI
+import UIKit
+
+/// What the camera is measuring for the window helper.
+enum WindowTarget: String, Identifiable {
+    case width
+    case top
+    case sill
+    case ceiling
+    case heater
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .width: return "Frame width"
+        case .top: return "Top of frame"
+        case .sill: return "Sill height"
+        case .ceiling: return "Ceiling height"
+        case .heater: return "Top of heater"
+        }
+    }
+
+    var instruction: String {
+        switch self {
+        case .width:
+            return "Aim at the outside edge of the frame on one side and tap +. Then aim at the outside edge on the other side and tap + again."
+        case .top:
+            return "Show the floor to the camera for a moment. Then aim at the top edge of the frame and tap +."
+        case .sill:
+            return "Show the floor to the camera for a moment. Then aim at the bottom edge of the frame and tap +."
+        case .ceiling:
+            return "Show the floor to the camera for a moment. Then aim at the ceiling above the window and tap +."
+        case .heater:
+            return "Show the floor to the camera for a moment. Then aim at the top of the heater and tap +."
+        }
+    }
+
+    var mode: MeasureMode { self == .width ? .distance : .height }
+}
+
+/// Measure a window, then see which curtains, rod and blinds fit.
+struct WindowHelperScreen: View {
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var store: AppStore
+
+    @State private var frameWidth: Double?
+    @State private var frameTop: Double?
+    @State private var sill: Double?
+    @State private var ceiling: Double?
+    @State private var hasHeater = false
+    @State private var heaterTop: Double? = 0.25
+    @State private var preferences = CurtainPreferences()
+    @State private var target: WindowTarget?
+    @State private var showSave = false
+    @State private var windowName = ""
+    @State private var savedMessage = false
+
+    private var measurements: WindowMeasurements? {
+        guard let width = frameWidth, width >= 0.1, let top = frameTop, top >= 0.3 else { return nil }
+        return WindowMeasurements(frameWidth: width, frameTopHeight: top, sillHeight: sill, ceilingHeight: ceiling,
+                                  heaterTopHeight: hasHeater ? heaterTop : nil)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LengthInputRow(title: "Frame width", hint: "Outside edge to outside edge of the frame or trim.", value: $frameWidth) {
+                        target = .width
+                    }
+                    LengthInputRow(title: "Top of frame", hint: "From the floor to the top of the frame.", value: $frameTop) {
+                        target = .top
+                    }
+                    LengthInputRow(title: "Sill height", hint: "From the floor to the bottom of the frame. Needed for sill-length curtains.", value: $sill) {
+                        target = .sill
+                    }
+                    LengthInputRow(title: "Ceiling height", hint: "Optional. Keeps the rod below the ceiling.", value: $ceiling) {
+                        target = .ceiling
+                    }
+                    Toggle("Electric baseboard heater under the window", isOn: $hasHeater)
+                    if hasHeater {
+                        LengthInputRow(title: "Top of heater", hint: "From the floor to the top of the heater.", value: $heaterTop) {
+                            target = .heater
+                        }
+                    }
+                } header: {
+                    Text("Your window")
+                } footer: {
+                    Text("Tap the camera button to measure with your iPhone, or type the number.")
+                }
+
+                Section("Curtains") {
+                    Picker("Style", selection: $preferences.style) {
+                        ForEach(CurtainStyle.allCases) { style in
+                            Text(style.title).tag(style)
+                        }
+                    }
+                    Picker("Hangs by", selection: $preferences.heading) {
+                        ForEach(CurtainHeading.allCases) { heading in
+                            Text(heading.title).tag(heading)
+                        }
+                    }
+                    Picker("Fullness", selection: $preferences.fullness) {
+                        Text("Flatter, 1.5×").tag(1.5)
+                        Text("Standard, 2×").tag(2.0)
+                        Text("Extra full, 2.5×").tag(2.5)
+                    }
+                    Stepper(value: $preferences.rodGapAboveFrame, in: 0...0.5, step: 0.01) {
+                        LabeledContent("Rod above frame", value: settings.length(preferences.rodGapAboveFrame))
+                    }
+                    Stepper(value: $preferences.rodExtensionPerSide, in: 0.05...0.5, step: 0.01) {
+                        LabeledContent("Rod past each side", value: settings.length(preferences.rodExtensionPerSide))
+                    }
+                }
+
+                if let measurements {
+                    CurtainResultsSections(measurements: measurements, preferences: preferences)
+                    Section {
+                        NavigationLink {
+                            ListingCheckView(measurements: measurements, preferences: preferences)
+                        } label: {
+                            Label("Check a product listing", systemImage: "tag")
+                        }
+                        Button {
+                            windowName = ""
+                            showSave = true
+                        } label: {
+                            Label("Save this window", systemImage: "square.and.arrow.down")
+                        }
+                    }
+                } else {
+                    Section {
+                        Text("Add the frame width and the height to the top of the frame to see curtain, rod and blind sizes.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Windows")
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { hideKeyboard() }
+                }
+            }
+            .sheet(item: $target) { item in
+                ARMeasureSheet(title: item.title, instruction: item.instruction, mode: item.mode) { value in
+                    assign(value, to: item)
+                }
+            }
+            .alert("Save window", isPresented: $showSave) {
+                TextField("Name, such as Bedroom", text: $windowName)
+                Button("Save") { saveWindow() }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("Saved", isPresented: $savedMessage) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("You'll find it under Saved.")
+            }
+        }
+    }
+
+    private func assign(_ value: Double, to target: WindowTarget) {
+        switch target {
+        case .width: frameWidth = value
+        case .top: frameTop = value
+        case .sill: sill = value
+        case .ceiling: ceiling = value
+        case .heater: heaterTop = value
+        }
+    }
+
+    private func saveWindow() {
+        guard let measurements else { return }
+        let trimmed = windowName.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.save(window: SavedWindow(name: trimmed.isEmpty ? "Window" : trimmed, measurements: measurements,
+                                       preferences: preferences))
+        settings.success()
+        savedMessage = true
+    }
+
+    private func hideKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+/// One measured length: type it, or tap the camera to measure it.
+struct LengthInputRow: View {
+    @EnvironmentObject private var settings: AppSettings
+    let title: String
+    let hint: String
+    @Binding var value: Double?
+    let onMeasure: () -> Void
+
+    init(title: String, hint: String, value: Binding<Double?>, onMeasure: @escaping () -> Void) {
+        self.title = title
+        self.hint = hint
+        self._value = value
+        self.onMeasure = onMeasure
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(title)
+                Spacer(minLength: 8)
+                TextField(unitName, value: displayValue, format: .number.precision(.fractionLength(0...2)))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 86)
+                Text(unitName)
+                    .foregroundStyle(.secondary)
+                Button(action: onMeasure) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.title3)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Measure \(title.lowercased()) with the camera")
+            }
+            Text(hint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let value {
+                Text(settings.otherLength(value))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var unitName: String { settings.unitSystem == .metric ? "cm" : "in" }
+
+    /// The value in centimetres or inches while typing; stored in metres.
+    private var displayValue: Binding<Double?> {
+        let metric = settings.unitSystem == .metric
+        return Binding(
+            get: { value.map { metric ? ($0 * 1000).rounded() / 10 : LengthFormat.inchesValue($0) } },
+            set: { newValue in value = newValue.map { metric ? $0 / 100 : LengthFormat.metres(fromInches: $0) } }
+        )
+    }
+}
+
+extension AppSettings {
+    /// Where the bottom of a curtain ends, in words.
+    func hemDescription(_ height: Double) -> String {
+        if height < -0.004 { return "lying \(length(-height)) on the floor" }
+        if height < 0.015 { return "just above the floor" }
+        return "\(length(height)) above the floor"
+    }
+}
