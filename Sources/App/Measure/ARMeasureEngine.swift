@@ -1014,7 +1014,7 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
 /// Draws the measurement labels onto a camera snapshot.
 enum PhotoAnnotator {
     static func annotate(_ image: UIImage, labels: [ScreenLabel], viewSize: CGSize) -> UIImage {
-        guard viewSize.width > 0, !labels.isEmpty else { return image }
+        guard viewSize.width > 0, viewSize.height > 0, !labels.isEmpty else { return image }
         let factor = image.size.width / viewSize.width
         let factorY = image.size.height / viewSize.height
         let format = UIGraphicsImageRendererFormat()

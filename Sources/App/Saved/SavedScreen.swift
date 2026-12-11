@@ -35,6 +35,7 @@ struct SavedScreen: View {
                                         }
                                     }
                                 }
+                                .onDelete(perform: store.deleteProjects)
                             }
                         }
                         if !store.rooms.isEmpty {

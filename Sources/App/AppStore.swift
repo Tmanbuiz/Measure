@@ -70,6 +70,26 @@ final class AppStore: ObservableObject {
     }
 
 
+    func deleteProjects(at offsets: IndexSet) {
+        let selected = offsets.compactMap { projects.indices.contains($0) ? projects[$0].id : nil }
+        let containsData = selected.contains { id in
+            measurements.contains { $0.projectID == id } ||
+            windows.contains { $0.projectID == id } ||
+            rooms.contains { $0.projectID == id }
+        }
+        guard !containsData else {
+            storageError = "Move the saved work out of a project before deleting the project itself."
+            return
+        }
+        let before = projects
+        projects.remove(atOffsets: offsets)
+        if !save(projects, to: "projects.json") {
+            projects = before
+        } else if let current = activeProjectID, selected.contains(current) {
+            selectProject(nil)
+        }
+    }
+
     // MARK: Measurements
 
     @discardableResult
@@ -86,8 +106,9 @@ final class AppStore: ObservableObject {
 
     func rename(_ record: MeasurementRecord, to title: String) {
         guard let index = measurements.firstIndex(where: { $0.id == record.id }) else { return }
+        let before = measurements
         measurements[index].title = title
-        save(measurements, to: "measurements.json")
+        if !save(measurements, to: "measurements.json") { measurements = before }
     }
 
     func deleteMeasurements(at offsets: IndexSet) {
@@ -142,8 +163,9 @@ final class AppStore: ObservableObject {
 
     func rename(room: RoomRecord, to name: String) {
         guard let index = rooms.firstIndex(where: { $0.id == room.id }) else { return }
+        let before = rooms
         rooms[index].name = name
-        save(rooms, to: "rooms.json")
+        if !save(rooms, to: "rooms.json") { rooms = before }
     }
 
     func deleteRooms(at offsets: IndexSet) {
