@@ -157,6 +157,32 @@ final class AppStore: ObservableObject {
         for file in files { try? FileManager.default.removeItem(at: modelURL(file)) }
     }
 
+    // MARK: Organizing saved work
+
+    func moveMeasurement(_ id: UUID, to projectID: UUID?) {
+        guard projectID == nil || projects.contains(where: { $0.id == projectID }),
+              let index = measurements.firstIndex(where: { $0.id == id }) else { return }
+        let previous = measurements
+        measurements[index].projectID = projectID
+        if !save(measurements, to: "measurements.json") { measurements = previous }
+    }
+
+    func moveWindow(_ id: UUID, to projectID: UUID?) {
+        guard projectID == nil || projects.contains(where: { $0.id == projectID }),
+              let index = windows.firstIndex(where: { $0.id == id }) else { return }
+        let previous = windows
+        windows[index].projectID = projectID
+        if !save(windows, to: "windows.json") { windows = previous }
+    }
+
+    func moveRoom(_ id: UUID, to projectID: UUID?) {
+        guard projectID == nil || projects.contains(where: { $0.id == projectID }),
+              let index = rooms.firstIndex(where: { $0.id == id }) else { return }
+        let previous = rooms
+        rooms[index].projectID = projectID
+        if !save(rooms, to: "rooms.json") { rooms = previous }
+    }
+
     // MARK: Files
 
     func photoURL(_ name: String) -> URL {

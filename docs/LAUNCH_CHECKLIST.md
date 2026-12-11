@@ -32,3 +32,9 @@ Do not promise cloud sync, collision checking, exact accuracy, or contractor-gra
 
 ## Final manual steps
 An Apple Developer account, signing configuration, real iPhone testing, and an explicit App Store submission remain necessary. CI source-build success alone does not publish the app.
+
+## Project organization QA
+- [ ] Create a project and check it appears in Library and on Home.
+- [ ] Save a measurement, window plan and room scan to the active project.
+- [ ] Move older saved items between projects with Library context menus.
+- [ ] Rename a project, relaunch the app, and verify all associations remain intact.

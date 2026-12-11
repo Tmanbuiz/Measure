@@ -333,3 +333,37 @@
 "⅛ inch" = "⅛ po";
 
 "Stable" = "Stable";
+
+"Home" = "Accueil";
+"Library" = "Bibliothèque";
+"Plan" = "Planifier";
+"Quick measure" = "Mesure rapide";
+"What would you like to do?" = "Que souhaitez-vous faire ?";
+"Plan windows" = "Planifier les fenêtres";
+"Floor plans" = "Plans d’étage";
+"Windows & curtains" = "Fenêtres et rideaux";
+"Room scans" = "Numérisation des pièces";
+"View library" = "Voir la bibliothèque";
+"Your work" = "Vos projets";
+"Projects" = "Projets";
+"New project" = "Nouveau projet";
+"Create a project" = "Créer un projet";
+"Project name" = "Nom du projet";
+"Current project" = "Projet actuel";
+"Move to project" = "Déplacer vers un projet";
+"No project" = "Aucun projet";
+"Create" = "Créer";
+"Rename project" = "Renommer le projet";
+"Use for new measurements" = "Utiliser pour les nouvelles mesures";
+"New work will be saved here" = "Les nouvelles mesures seront enregistrées ici";
+"Measure your window" = "Mesurez votre fenêtre";
+"Choose your style" = "Choisissez votre style";
+"Your fitting plan" = "Votre plan d’installation";
+"Window planner" = "Planificateur de fenêtres";
+"Continue" = "Continuer";
+"Edit measurements" = "Modifier les mesures";
+"Back" = "Retour";
+"Repeat variation (not accuracy)" = "Variation des répétitions (pas la précision)";
+"Visual guide only. Does not detect collisions or clearance." = "Guide visuel uniquement. Ne détecte pas les collisions ni les dégagements.";
+"Point at the floor until it is detected." = "Pointez vers le sol jusqu’à ce qu’il soit détecté.";
+"Your measurements, windows and room scans show up here." = "Vos mesures, fenêtres et pièces numérisées apparaîtront ici.";

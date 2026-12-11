@@ -43,6 +43,14 @@ struct SavedScreen: View {
                                     NavigationLink {
                                         RoomDetailView(roomID: room.id)
                                     } label: { RoomRow(room: room) }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveRoom(room.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveRoom(room.id, to: project.id) }
+                                            }
+                                        }
+                                    }
                                 }
                                 .onDelete(perform: store.deleteRooms)
                             }
@@ -54,6 +62,14 @@ struct SavedScreen: View {
                                         MeasurementDetailView(recordID: record.id)
                                     } label: {
                                         MeasurementRow(record: record)
+                                    }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveMeasurement(record.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveMeasurement(record.id, to: project.id) }
+                                            }
+                                        }
                                     }
                                 }
                                 .onDelete(perform: store.deleteMeasurements)
@@ -70,6 +86,14 @@ struct SavedScreen: View {
                                             Text("\(settings.length(window.measurements.frameWidth)) wide · \(window.preferences.style.localizedTitle)")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveWindow(window.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveWindow(window.id, to: project.id) }
+                                            }
                                         }
                                     }
                                 }
