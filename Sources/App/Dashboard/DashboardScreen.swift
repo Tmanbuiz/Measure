@@ -5,7 +5,6 @@ struct DashboardScreen: View {
     @EnvironmentObject private var store: AppStore
     @State private var showingSettings = false
     let onMeasure: () -> Void
-    let onPlan: () -> Void
     let onLibrary: () -> Void
 
     var body: some View {
@@ -55,10 +54,14 @@ struct DashboardScreen: View {
                     Text("What would you like to do?")
                         .font(.title3.weight(.bold))
                     HStack(spacing: 12) {
-                        Button(action: onPlan) {
+                        NavigationLink {
+                            WindowHelperForm()
+                        } label: {
                             dashboardTile("curtains.closed", "Plan windows", "Curtains & blinds")
                         }
-                        Button(action: onPlan) {
+                        NavigationLink {
+                            RoomsScreen()
+                        } label: {
                             dashboardTile("square.dashed", "Scan a room", "Floor plans")
                         }
                     }

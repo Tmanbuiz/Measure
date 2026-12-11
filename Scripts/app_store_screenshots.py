@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUNDLE_ID = "com.wiantribe.measure"
 APP = ROOT / "build/simulator/Build/Products/Debug-iphonesimulator/WianTribeMeasure.app"
 OUTPUT = ROOT / "build/screenshots"
-SCENES = ["windows", "curtains", "listing", "rooms", "saved", "tutorial"]
+SCENES = ["home", "windows", "curtains", "listing", "rooms", "saved", "tutorial"]
 LANGUAGES = [("en", "en_US"), ("fr", "fr_CA")]
 # A screen that hasn't drawn yet (white, with only the status bar) is about 80 KB; real screens are 160 KB or more.
 BLANK_BYTES = 120_000
@@ -66,7 +66,7 @@ try:
             path = OUTPUT / f"{language}-{number}-{scene}.png"
             capture(path)
         run("xcrun", "simctl", "terminate", device, BUNDLE_ID, check=False)
-    size = run("sips", "-g", "pixelWidth", "-g", "pixelHeight", str(OUTPUT / "en-1-windows.png"))
+    size = run("sips", "-g", "pixelWidth", "-g", "pixelHeight", str(OUTPUT / "en-1-home.png"))
     print(size)
 finally:
     subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)

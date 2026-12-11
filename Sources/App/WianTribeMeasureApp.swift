@@ -24,7 +24,6 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             DashboardScreen(onMeasure: { tab = .measure },
-                            onPlan: { tab = .plan },
                             onLibrary: { tab = .saved })
                 .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
             MeasureScreen()
@@ -34,7 +33,7 @@ struct RootView: View {
                     switch scene {
                     case .windows, .curtains, .listing: ScreenshotWindowsView(scene: scene)
                     case .rooms: NavigationStack { RoomDetailView(roomID: SampleData.livingRoom.id) }
-                    case .saved, .tutorial: PlanHubScreen()
+                    case .home, .saved, .tutorial: PlanHubScreen()
                     }
                 } else {
                     PlanHubScreen()
