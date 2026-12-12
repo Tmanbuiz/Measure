@@ -90,6 +90,7 @@
 "Couldn't read %@. The file is kept as it is and nothing new will be saved over it. Please contact support." = "Impossible de lire %@. Le fichier est conservé tel quel et rien de nouveau ne sera enregistré par-dessus. Veuillez contacter le soutien.";
 "Couldn't save %@: %@" = "Impossible d'enregistrer %@ : %@";
 "Create" = "Créer";
+"Create a floor plan, measure walls and plan scanned windows." = "Créez un plan d'étage, mesurez les murs et planifiez les fenêtres numérisées.";
 "Create a project" = "Créer un projet";
 "Crib" = "Lit de bébé";
 "Current project" = "Projet actuel";
@@ -97,6 +98,7 @@
 "Curtain rod" = "Tringle à rideaux";
 "Curtain style" = "Style de rideaux";
 "Curtains" = "Rideaux";
+"Curtains & blinds" = "Rideaux et stores";
 "Curtains shouldn't hang over an electric baseboard heater, so these end %@ up, 30 cm above the heater." = "Les rideaux ne doivent pas pendre devant une plinthe électrique : ceux-ci s'arrêtent donc à %@ du plancher, 30 cm au-dessus de la plinthe.";
 "Depth" = "Profondeur";
 "Desk" = "Bureau";
@@ -176,6 +178,7 @@
 "Make this the current project, then measure or scan." = "Activez ce projet, puis mesurez ou numérisez.";
 "Measure" = "Mesurer";
 "Measure a window to get the curtain length, rod size and how many panels to buy, or check a size from a shop." = "Mesurez une fenêtre pour connaître la longueur des rideaux, la taille de la tringle et le nombre de panneaux à acheter, ou vérifiez une taille vue en magasin.";
+"Measure a window, choose a style and check what to buy." = "Mesurez une fenêtre, choisissez un style et voyez quoi acheter.";
 "Measure outside edge to outside edge. Heights are measured upward from the floor." = "Mesurez d’un bord extérieur à l’autre. Les hauteurs se mesurent à partir du sol.";
 "Measure the same thing again" = "Mesurez de nouveau le même objet";
 "Measure the same thing again (%@ of %@)." = "Mesurez encore la même chose (%@ sur %@).";
