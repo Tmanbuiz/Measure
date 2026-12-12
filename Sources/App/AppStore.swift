@@ -78,7 +78,7 @@ final class AppStore: ObservableObject {
             rooms.contains { $0.projectID == id }
         }
         guard !containsData else {
-            storageError = "Move the saved work out of a project before deleting the project itself."
+            storageError = String(localized: "Move the saved work out of a project before deleting the project itself.")
             return
         }
         let before = projects
@@ -220,7 +220,7 @@ final class AppStore: ObservableObject {
     /// Saves a photo and returns its file name.
     func savePhoto(_ image: UIImage) -> String? {
         guard let data = image.jpegData(compressionQuality: 0.8) else {
-            storageError = "Could not encode the measurement photo."
+            storageError = String(localized: "The photo couldn't be saved.")
             return nil
         }
         let name = UUID().uuidString + ".jpg"
@@ -228,7 +228,7 @@ final class AppStore: ObservableObject {
             try data.write(to: photoURL(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return name
         } catch {
-            storageError = "Could not save the measurement photo: \(error.localizedDescription)"
+            storageError = String(localized: "The photo couldn't be saved: \(error.localizedDescription)")
             return nil
         }
     }
@@ -261,16 +261,27 @@ final class AppStore: ObservableObject {
                     // Preserve the damaged primary before making the good backup current.
                     try FileManager.default.copyItem(at: url, to: corruptCopy)
                     try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-                    storageError = "\(name) was recovered from a previous backup. Check your saved work."
+                    storageError = String(localized: "Restored from the last backup: \(Self.friendlyName(name)). Check that nothing is missing.")
                 } catch {
                     protectedFiles.insert(name)
-                    storageError = "\(name) was recovered in memory, but could not be restored to disk. Do not close the app before exporting your data."
+                    storageError = String(localized: "Restored from the last backup, but not yet saved: \(Self.friendlyName(name)). Share anything important before closing the app.")
                 }
                 return recovered
             }
             protectedFiles.insert(name)
-            storageError = "\(name) is unreadable. The original file is preserved and cannot be overwritten."
+            storageError = String(localized: "Couldn't read \(Self.friendlyName(name)). The file is kept as it is and nothing new will be saved over it. Please contact support.")
             return nil
+        }
+    }
+
+    /// What a data file holds, in words for people rather than its file name.
+    private static func friendlyName(_ file: String) -> String {
+        switch file {
+        case "measurements.json": return String(localized: "saved measurements")
+        case "windows.json": return String(localized: "saved windows")
+        case "rooms.json": return String(localized: "saved rooms")
+        case "projects.json": return String(localized: "projects")
+        default: return file
         }
     }
 
@@ -278,7 +289,7 @@ final class AppStore: ObservableObject {
     private func save<T: Encodable>(_ value: T, to name: String) -> Bool {
         if isSample { return true }
         guard !protectedFiles.contains(name) else {
-            storageError = "\(name) cannot be overwritten until its existing data is recovered."
+            storageError = String(localized: "Not saved, to protect the existing file: \(Self.friendlyName(name)).")
             return false
         }
         let url = folder.appendingPathComponent(name)
@@ -294,7 +305,7 @@ final class AppStore: ObservableObject {
             try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
-            storageError = "Could not save \(name): \(error.localizedDescription)"
+            storageError = String(localized: "Couldn't save \(Self.friendlyName(name)): \(error.localizedDescription)")
             return false
         }
     }

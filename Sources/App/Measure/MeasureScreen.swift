@@ -57,7 +57,7 @@ struct MeasureScreen: View {
             Button("Save") { save() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The reading is saved to Library, with an annotated photo when the camera snapshot succeeds.")
+            Text("It's saved in your Library with a photo that shows the sizes.")
         }
         .sheet(item: $sharedPhoto) { photo in
             PhotoShareSheet(photo: photo)
@@ -459,11 +459,11 @@ struct FitPanel: View {
                 Text(name)
                     .font(.headline)
                 Text("\(settings.length(size.x)) wide · \(settings.length(size.z)) deep · \(settings.length(size.y)) high")
-                Text("Visual guide only. Does not detect collisions or clearance.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
                     .font(.caption)
                     .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Text("Visual guide only. Does not detect collisions or clearance.")
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
             Spacer()
