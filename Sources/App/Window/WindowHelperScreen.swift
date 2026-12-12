@@ -91,15 +91,15 @@ struct WindowHelperForm: View {
 
     private var validationMessage: String? {
         guard let width = frameWidth, let top = frameTop else {
-            return "Add the frame width and height to the top of the window."
+            return String(localized: "Add the frame width and height to the top of the window.")
         }
-        if width < 0.1 || width > 12 { return "Please check the frame width (10 cm to 12 m)." }
-        if top < 0.3 || top > 8 { return "Please check the height to the top of the frame." }
-        if let sill, (sill < 0 || sill >= top) { return "The sill must be below the top of the frame." }
-        if let ceiling, (ceiling <= top || ceiling > 12) { return "The ceiling must be higher than the frame." }
+        if width < 0.1 || width > 12 { return String(localized: "Please check the frame width (10 cm to 12 m).") }
+        if top < 0.3 || top > 8 { return String(localized: "Please check the height to the top of the frame.") }
+        if let sill, (sill < 0 || sill >= top) { return String(localized: "The sill must be below the top of the frame.") }
+        if let ceiling, (ceiling <= top || ceiling > 12) { return String(localized: "The ceiling must be higher than the frame.") }
         if hasHeater {
             guard let heaterTop, heaterTop >= 0, heaterTop < top else {
-                return "Please check the heater's height beneath the window."
+                return String(localized: "Please check the heater's height beneath the window.")
             }
         }
         return nil

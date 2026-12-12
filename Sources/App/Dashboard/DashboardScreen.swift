@@ -94,7 +94,7 @@ struct DashboardScreen: View {
         }
     }
 
-    private func dashboardTile(_ symbol: String, _ title: String, _ subtitle: String) -> some View {
+    private func dashboardTile(_ symbol: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: symbol)
                 .font(.title2).foregroundStyle(Theme.accent)
@@ -108,7 +108,7 @@ struct DashboardScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func countCard(_ number: Int, _ name: String) -> some View {
+    private func countCard(_ number: Int, _ name: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(number.formatted()).font(.title2.weight(.bold)).monospacedDigit()
             Text(name).font(.caption).lineLimit(1)
@@ -153,7 +153,7 @@ struct PlanHubScreen: View {
         }
     }
 
-    private func planTile(_ symbol: String, _ title: String, _ subtitle: String) -> some View {
+    private func planTile(_ symbol: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         HStack(spacing: 16) {
             Image(systemName: symbol)
                 .font(.title2).foregroundStyle(Theme.accent)

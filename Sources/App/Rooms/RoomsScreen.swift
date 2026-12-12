@@ -1,46 +1,45 @@
 import SwiftUI
 
-/// Scan rooms into floor plans and keep them.
+/// Scan rooms into floor plans and keep them. Always shown inside the Home or Plan tab's navigation,
+/// so it must not start a navigation stack of its own.
 struct RoomsScreen: View {
     @EnvironmentObject private var store: AppStore
     @State private var scanning = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Button {
-                        scanning = true
-                    } label: {
-                        Label("Scan a room", systemImage: "camera.viewfinder")
-                            .font(.headline)
-                    }
-                    .disabled(!RoomScanSupport.isSupported)
-                } footer: {
-                    if RoomScanSupport.isSupported {
-                        Text("Walk slowly around the room and point at every wall, door and window. You'll get a floor plan with each wall's length, ready to share as a PDF.")
-                    } else {
-                        Text("Room scanning needs an iPhone Pro or iPad Pro with a LiDAR sensor.")
-                    }
+        List {
+            Section {
+                Button {
+                    scanning = true
+                } label: {
+                    Label("Scan a room", systemImage: "camera.viewfinder")
+                        .font(.headline)
                 }
+                .disabled(!RoomScanSupport.isSupported)
+            } footer: {
+                if RoomScanSupport.isSupported {
+                    Text("Walk slowly around the room and point at every wall, door and window. You'll get a floor plan with each wall's length, ready to share as a PDF.")
+                } else {
+                    Text("Room scanning needs an iPhone Pro or iPad Pro with a LiDAR sensor.")
+                }
+            }
 
-                if !store.rooms.isEmpty {
-                    Section("Saved rooms") {
-                        ForEach(store.rooms) { room in
-                            NavigationLink {
-                                RoomDetailView(roomID: room.id)
-                            } label: {
-                                RoomRow(room: room)
-                            }
+            if !store.rooms.isEmpty {
+                Section("Saved rooms") {
+                    ForEach(store.rooms) { room in
+                        NavigationLink {
+                            RoomDetailView(roomID: room.id)
+                        } label: {
+                            RoomRow(room: room)
                         }
-                        .onDelete(perform: store.deleteRooms)
                     }
+                    .onDelete(perform: store.deleteRooms)
                 }
             }
-            .navigationTitle("Rooms")
-            .fullScreenCover(isPresented: $scanning) {
-                RoomScanView()
-            }
+        }
+        .navigationTitle("Rooms")
+        .fullScreenCover(isPresented: $scanning) {
+            RoomScanView()
         }
     }
 }
