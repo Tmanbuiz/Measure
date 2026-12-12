@@ -8,7 +8,9 @@ An iPhone measuring app by WianTribe Inc. It uses the camera and, on iPhone Pro 
   - The dot snaps onto nearby edges and corners, and a magnifier shows exactly where a point will land.
   - **×3** measures the same thing three times and shows the average with a ± so you know how far to trust it.
   - Save a reading, or share a photo with the sizes drawn on it.
-- **Will it fit?** Pick a sofa, bed, crib, fridge or your own size and see a life-size box on the floor through the camera. Turn it and walk around it before you buy.
+- **Will it fit?** Pick a sofa, bed, crib, fridge or your own size and see a life-size box on the floor through the camera. Turn it and walk around it before you buy. Or paste a size from any store's page (`84"W x 36"D x 34"H`, `213 x 91 x 86 cm`, an `8' x 10'` rug) and see that item life-size.
+- **3D photos.** On iPhones with LiDAR, the camera button saves the picture with its depth. Open it later in Library and tap two points to measure between them, even after you've left the room. Share the photo with the sizes drawn on.
+- **Will it get through?** Check a sofa, bed or fridge against a doorway (measured with the camera): every way of carrying it, how much room is left, and whether it can make the turn in from a hallway. Ideas when it won't.
 - **Window & curtain helper.** Measure the window frame with the camera (or type the numbers) and get:
   - the best curtain length, and where to mount the rod so the curtains end just above the floor
   - how many panels or packs to buy for a full look
@@ -17,6 +19,7 @@ An iPhone measuring app by WianTribe Inc. It uses the camera and, on iPhone Pro 
   - a check for any product listing: paste "42W x 84L (2 Panels)" and see how many packs to buy and where the curtains will end
   - a safety check that keeps curtains clear of an electric baseboard heater
 - **Room scan & floor plan.** Walk around a room with Apple's RoomPlan scanner and get a floor plan with every wall's length, doors, windows and furniture. Share it as a PDF or a 3D model (USDZ). Tap a scanned window to plan curtains for it.
+- **Paint and flooring.** From a room scan: wall area less doors and windows, paint in litres and gallon cans for the coats you choose (ceiling optional), flooring with extra for cuts and the number of boxes, and baseboard in 8 ft pieces. Share it as a shopping list.
 - **First-time tutorial** and **VoiceOver** support: readings are spoken with units in full, and placing points is announced.
 
 Everything stays on the phone. Nothing is uploaded.

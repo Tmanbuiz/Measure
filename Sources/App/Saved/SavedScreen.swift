@@ -11,7 +11,8 @@ struct SavedScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty && store.projects.isEmpty {
+                if store.measurements.isEmpty && store.windows.isEmpty && store.rooms.isEmpty && store.depthPhotos.isEmpty
+                    && store.projects.isEmpty {
                     ContentUnavailableView("Nothing saved yet", systemImage: "tray",
                                            description: Text("Your measurements, windows and room scans show up here."))
                 } else {
@@ -54,6 +55,28 @@ struct SavedScreen: View {
                                     }
                                 }
                                 .onDelete(perform: store.deleteRooms)
+                            }
+                        }
+                        if !store.depthPhotos.isEmpty {
+                            Section {
+                                ForEach(store.depthPhotos) { photo in
+                                    NavigationLink {
+                                        DepthPhotoView(photoID: photo.id)
+                                    } label: { DepthPhotoRow(record: photo) }
+                                    .contextMenu {
+                                        Menu("Move to project") {
+                                            Button("No project") { store.moveDepthPhoto(photo.id, to: nil) }
+                                            ForEach(store.projects) { project in
+                                                Button(project.name) { store.moveDepthPhoto(photo.id, to: project.id) }
+                                            }
+                                        }
+                                    }
+                                }
+                                .onDelete(perform: store.deleteDepthPhotos)
+                            } header: {
+                                Text("3D photos")
+                            } footer: {
+                                Text("Open a 3D photo to measure on it.")
                             }
                         }
                         if !store.measurements.isEmpty {

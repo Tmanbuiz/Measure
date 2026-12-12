@@ -6,9 +6,9 @@ WianTribe Measure is made by WianTribe Inc. It has no account and no cloud servi
 
 ## What the app uses
 
-- **Camera and LiDAR sensor.** Used only while you measure, place a Will it fit? box or scan a room, to work out distances and sizes. The camera picture is processed on your iPhone and is never recorded or sent anywhere. Room scanning uses Apple's RoomPlan, which also runs on the iPhone.
-- **Photos.** When you save a measurement, a picture of the screen with the sizes drawn on it is saved with it inside the app. If you save that picture to your photo library, iOS asks for permission first. The app can only add pictures to the library; it never reads it.
-- **Your measurements, windows, room scans and settings.** Saved inside the app on your iPhone.
+- **Camera and LiDAR sensor.** Used only while you measure, place a Will it fit? box or scan a room, to work out distances and sizes. The camera picture is processed on your iPhone and is never sent anywhere. It's only kept when you save a measurement or take a 3D photo, and then only inside the app. Room scanning uses Apple's RoomPlan, which also runs on the iPhone.
+- **Photos.** When you save a measurement, a picture of the screen with the sizes drawn on it is saved with it inside the app. When you take a 3D photo, the camera picture and its LiDAR depth reading are saved inside the app, so you can measure on it later. If you save that picture to your photo library, iOS asks for permission first. The app can only add pictures to the library; it never reads it.
+- **Your measurements, windows, room scans, 3D photos and settings.** Saved inside the app on your iPhone.
 
 ## What the app doesn't do
 

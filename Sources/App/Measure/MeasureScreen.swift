@@ -124,6 +124,15 @@ struct MeasureScreen: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Share a photo with the sizes")
+                if engine.hasLiDAR, engine.mode != .fit {
+                    Button {
+                        takeDepthPhoto()
+                    } label: {
+                        Image(systemName: "camera.aperture")
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Take a 3D photo to measure later")
+                }
             }
             .tint(.white)
 
@@ -191,6 +200,20 @@ struct MeasureScreen: View {
             }
         }
         .padding(.bottom, 4)
+    }
+
+    /// Saves the camera picture with its LiDAR depth, so sizes can be measured on it later in Library.
+    private func takeDepthPhoto() {
+        guard let capture = engine.captureDepthPhoto() else {
+            settings.warn()
+            showToast(String(localized: "No depth yet. Move your iPhone slowly and try again."))
+            return
+        }
+        if store.addDepthPhoto(image: capture.image, map: capture.map, camera: capture.camera,
+                               title: String(localized: "3D photo")) {
+            settings.success()
+            showToast(String(localized: "3D photo saved. Measure on it any time in Library."))
+        }
     }
 
     private var fitButtons: some View {
@@ -484,6 +507,7 @@ struct FitSizeSheet: View {
     @State private var width: Double?
     @State private var depth: Double?
     @State private var height: Double?
+    @State private var pasted = ""
 
     init(current: Vec3, onChoose: @escaping (String, Vec3) -> Void) {
         self.onChoose = onChoose
@@ -495,6 +519,39 @@ struct FitSizeSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    TextField("Paste a size, such as 84\"W x 36\"D x 34\"H", text: $pasted, axis: .vertical)
+                    PasteButton(payloadType: String.self) { strings in
+                        let text = strings.first ?? ""
+                        DispatchQueue.main.async { pasted = text }
+                    }
+                    if let product = ProductSize.parse(pasted) {
+                        Button {
+                            onChoose(String(localized: "Pasted size"), Vec3(product.width, product.height, product.depth))
+                            dismiss()
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Show it life-size")
+                                    .font(.headline)
+                                Text(product.isFlat
+                                     ? String(localized: "\(settings.length(product.width)) × \(settings.length(product.depth)), flat")
+                                     : String(localized: "\(settings.length(product.width)) wide · \(settings.length(product.depth)) deep · \(settings.length(product.height)) high"))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Label("No size found. Try the dimensions line, such as 84 x 36 x 34 in.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("From a store listing")
+                } footer: {
+                    Text("Copy the size from any store's page. Inches are assumed when no unit is given.")
+                }
                 Section("Your own size") {
                     LengthInputRow(title: String(localized: "Width"), hint: String(localized: "Side to side."), value: $width)
                     LengthInputRow(title: String(localized: "Depth"), hint: String(localized: "Front to back."), value: $depth)
