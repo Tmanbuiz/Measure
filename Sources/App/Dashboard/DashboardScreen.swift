@@ -66,6 +66,16 @@ struct DashboardScreen: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    NavigationLink {
+                        PassageCheckView()
+                    } label: {
+                        Label("Will it get through the door?", systemImage: "door.left.hand.open")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 19))
+                    }
+                    .buttonStyle(.plain)
 
                     HStack {
                         Text("Your work").font(.title3.weight(.bold))
@@ -141,6 +151,12 @@ struct PlanHubScreen: View {
                     } label: {
                         planTile("square.split.bottomrightquarter", "Room scans",
                                  "Create a floor plan, measure walls and plan scanned windows.")
+                    }
+                    NavigationLink {
+                        PassageCheckView()
+                    } label: {
+                        planTile("door.left.hand.open", "Will it get through?",
+                                 "Check a sofa, bed or fridge against a doorway and the turn from the hallway.")
                     }
                     Label("Furniture fit is available in Measure → Fit.",
                           systemImage: "shippingbox")

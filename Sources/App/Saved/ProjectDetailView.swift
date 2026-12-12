@@ -29,10 +29,18 @@ struct ProjectDetailView: View {
                 let measurements = store.measurements.filter { $0.projectID == projectID }
                 let windows = store.windows.filter { $0.projectID == projectID }
                 let rooms = store.rooms.filter { $0.projectID == projectID }
+                let photos = store.depthPhotos.filter { $0.projectID == projectID }
                 if !rooms.isEmpty {
                     Section("Rooms") {
                         ForEach(rooms) { room in
                             NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomRow(room: room) }
+                        }
+                    }
+                }
+                if !photos.isEmpty {
+                    Section("3D photos") {
+                        ForEach(photos) { photo in
+                            NavigationLink { DepthPhotoView(photoID: photo.id) } label: { DepthPhotoRow(record: photo) }
                         }
                     }
                 }
@@ -54,7 +62,7 @@ struct ProjectDetailView: View {
                         }
                     }
                 }
-                if rooms.isEmpty && windows.isEmpty && measurements.isEmpty {
+                if rooms.isEmpty && windows.isEmpty && measurements.isEmpty && photos.isEmpty {
                     Section {
                         ContentUnavailableView("No work in this project yet", systemImage: "folder",
                                                description: Text("Make this the current project, then measure or scan."))

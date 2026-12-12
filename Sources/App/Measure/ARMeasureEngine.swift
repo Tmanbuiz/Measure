@@ -630,6 +630,51 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
         return UIImage(cgImage: cgImage)
     }
 
+    /// The camera picture (upright) with its LiDAR depth and lens, for a 3D photo to measure later.
+    /// Nil on iPhones without LiDAR, or before the first depth frame arrives.
+    func captureDepthPhoto() -> DepthCapture? {
+        guard let frame = arView.session.currentFrame,
+              let depth = frame.smoothedSceneDepth ?? frame.sceneDepth else { return nil }
+        let depthBuffer = depth.depthMap
+        CVPixelBufferLockBaseAddress(depthBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(depthBuffer, .readOnly) }
+        guard let depthBase = CVPixelBufferGetBaseAddress(depthBuffer) else { return nil }
+        let width = CVPixelBufferGetWidth(depthBuffer)
+        let height = CVPixelBufferGetHeight(depthBuffer)
+        let depthRowBytes = CVPixelBufferGetBytesPerRow(depthBuffer)
+        var depths = [Float](repeating: 0, count: width * height)
+        for y in 0..<height {
+            let row = depthBase.advanced(by: y * depthRowBytes).assumingMemoryBound(to: Float32.self)
+            for x in 0..<width { depths[y * width + x] = row[x] }
+        }
+
+        var confidence: [UInt8] = []
+        if let confidenceBuffer = depth.confidenceMap,
+           CVPixelBufferGetWidth(confidenceBuffer) == width, CVPixelBufferGetHeight(confidenceBuffer) == height {
+            CVPixelBufferLockBaseAddress(confidenceBuffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(confidenceBuffer, .readOnly) }
+            if let confidenceBase = CVPixelBufferGetBaseAddress(confidenceBuffer) {
+                let confidenceRowBytes = CVPixelBufferGetBytesPerRow(confidenceBuffer)
+                confidence = [UInt8](repeating: 0, count: width * height)
+                for y in 0..<height {
+                    let row = confidenceBase.advanced(by: y * confidenceRowBytes).assumingMemoryBound(to: UInt8.self)
+                    for x in 0..<width { confidence[y * width + x] = row[x] }
+                }
+            }
+        }
+        guard let map = DepthMap(width: width, height: height, depth: depths, confidence: confidence) else { return nil }
+
+        // The camera image is landscape; a quarter turn clockwise makes it upright for a phone held upright.
+        let picture = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right)
+        guard let cgImage = imageContext.createCGImage(picture, from: picture.extent) else { return nil }
+        let intrinsics = frame.camera.intrinsics
+        let resolution = frame.camera.imageResolution
+        let camera = DepthCamera(fx: Double(intrinsics[0][0]), fy: Double(intrinsics[1][1]),
+                                 cx: Double(intrinsics[2][0]), cy: Double(intrinsics[2][1]),
+                                 imageWidth: Int(resolution.width), imageHeight: Int(resolution.height))
+        return DepthCapture(image: UIImage(cgImage: cgImage), map: map, camera: camera)
+    }
+
     /// Reads the LiDAR depth around a point in the camera image and turns it into a point in the room.
     private func depthReading(frame: ARFrame, normalized: CGPoint) -> (point: Vec3, quality: ReadingQuality)? {
         guard let depth = frame.smoothedSceneDepth ?? frame.sceneDepth else { return nil }
@@ -1010,6 +1055,13 @@ final class ARMeasureEngine: NSObject, ObservableObject, ARSessionDelegate {
     private func float3(_ v: Vec3) -> SIMD3<Float> {
         SIMD3<Float>(Float(v.x), Float(v.y), Float(v.z))
     }
+}
+
+/// A camera picture with its depth, ready to save as a 3D photo.
+struct DepthCapture {
+    let image: UIImage
+    let map: DepthMap
+    let camera: DepthCamera
 }
 
 /// Draws the measurement labels onto a camera snapshot.

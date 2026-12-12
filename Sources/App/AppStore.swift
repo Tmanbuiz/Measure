@@ -6,6 +6,7 @@ final class AppStore: ObservableObject {
     @Published private(set) var measurements: [MeasurementRecord] = []
     @Published private(set) var windows: [SavedWindow] = []
     @Published private(set) var rooms: [RoomRecord] = []
+    @Published private(set) var depthPhotos: [DepthPhotoRecord] = []
     @Published private(set) var projects: [MeasureProject] = []
     @Published private(set) var activeProjectID: UUID?
     @Published private(set) var storageError: String?
@@ -30,6 +31,7 @@ final class AppStore: ObservableObject {
         measurements = load("measurements.json") ?? []
         windows = load("windows.json") ?? []
         rooms = load("rooms.json") ?? []
+        depthPhotos = load("depthPhotos.json") ?? []
         projects = load("projects.json") ?? []
         if let text = UserDefaults.standard.string(forKey: "activeMeasureProject"),
            let id = UUID(uuidString: text), projects.contains(where: { $0.id == id }) {
@@ -75,7 +77,8 @@ final class AppStore: ObservableObject {
         let containsData = selected.contains { id in
             measurements.contains { $0.projectID == id } ||
             windows.contains { $0.projectID == id } ||
-            rooms.contains { $0.projectID == id }
+            rooms.contains { $0.projectID == id } ||
+            depthPhotos.contains { $0.projectID == id }
         }
         guard !containsData else {
             storageError = String(localized: "Move the saved work out of a project before deleting the project itself.")
@@ -181,6 +184,79 @@ final class AppStore: ObservableObject {
         for file in files { try? FileManager.default.removeItem(at: modelURL(file)) }
     }
 
+    // MARK: 3D photos
+
+    /// Saves the picture and its depth as files, then the record. Nothing is kept if any step fails.
+    @discardableResult
+    func addDepthPhoto(image: UIImage, map: DepthMap, camera: DepthCamera, title: String) -> Bool {
+        guard let jpeg = image.jpegData(compressionQuality: 0.85) else {
+            storageError = String(localized: "The 3D photo couldn't be saved.")
+            return false
+        }
+        let name = UUID().uuidString
+        let record = DepthPhotoRecord(title: title, imageFile: name + ".jpg", depthFile: name + ".depth",
+                                      depthWidth: map.width, depthHeight: map.height, camera: camera,
+                                      projectID: activeProjectID)
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        do {
+            try jpeg.write(to: depthPhotoURL(record.imageFile), options: options)
+            try map.encoded().write(to: depthPhotoURL(record.depthFile), options: options)
+        } catch {
+            removeDepthPhotoFiles(record)
+            storageError = String(localized: "The 3D photo couldn't be saved: \(error.localizedDescription)")
+            return false
+        }
+        depthPhotos.insert(record, at: 0)
+        guard save(depthPhotos, to: "depthPhotos.json") else {
+            depthPhotos.removeAll { $0.id == record.id }
+            removeDepthPhotoFiles(record)
+            return false
+        }
+        return true
+    }
+
+    /// Saves a changed 3D photo (a new line, a new name).
+    @discardableResult
+    func update(depthPhoto: DepthPhotoRecord) -> Bool {
+        guard let index = depthPhotos.firstIndex(where: { $0.id == depthPhoto.id }) else { return false }
+        let before = depthPhotos
+        depthPhotos[index] = depthPhoto
+        guard save(depthPhotos, to: "depthPhotos.json") else {
+            depthPhotos = before
+            return false
+        }
+        return true
+    }
+
+    func deleteDepthPhotos(at offsets: IndexSet) {
+        let before = depthPhotos
+        let removed = offsets.compactMap { before.indices.contains($0) ? before[$0] : nil }
+        depthPhotos.remove(atOffsets: offsets)
+        guard save(depthPhotos, to: "depthPhotos.json") else {
+            depthPhotos = before
+            return
+        }
+        for record in removed { removeDepthPhotoFiles(record) }
+    }
+
+    func depthPhotoImage(_ record: DepthPhotoRecord) -> UIImage? {
+        UIImage(contentsOfFile: depthPhotoURL(record.imageFile).path)
+    }
+
+    func depthMap(_ record: DepthPhotoRecord) -> DepthMap? {
+        guard let data = try? Data(contentsOf: depthPhotoURL(record.depthFile)) else { return nil }
+        return DepthMap(data: data, width: record.depthWidth, height: record.depthHeight)
+    }
+
+    private func depthPhotoURL(_ name: String) -> URL {
+        subfolder("3D Photos").appendingPathComponent(name)
+    }
+
+    private func removeDepthPhotoFiles(_ record: DepthPhotoRecord) {
+        try? FileManager.default.removeItem(at: depthPhotoURL(record.imageFile))
+        try? FileManager.default.removeItem(at: depthPhotoURL(record.depthFile))
+    }
+
     // MARK: Organizing saved work
 
     func moveMeasurement(_ id: UUID, to projectID: UUID?) {
@@ -197,6 +273,14 @@ final class AppStore: ObservableObject {
         let previous = windows
         windows[index].projectID = projectID
         if !save(windows, to: "windows.json") { windows = previous }
+    }
+
+    func moveDepthPhoto(_ id: UUID, to projectID: UUID?) {
+        guard projectID == nil || projects.contains(where: { $0.id == projectID }),
+              let index = depthPhotos.firstIndex(where: { $0.id == id }) else { return }
+        let previous = depthPhotos
+        depthPhotos[index].projectID = projectID
+        if !save(depthPhotos, to: "depthPhotos.json") { depthPhotos = previous }
     }
 
     func moveRoom(_ id: UUID, to projectID: UUID?) {
@@ -281,6 +365,7 @@ final class AppStore: ObservableObject {
         case "windows.json": return String(localized: "saved windows")
         case "rooms.json": return String(localized: "saved rooms")
         case "projects.json": return String(localized: "projects")
+        case "depthPhotos.json": return String(localized: "3D photos")
         default: return file
         }
     }

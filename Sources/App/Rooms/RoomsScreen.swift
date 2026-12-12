@@ -177,6 +177,16 @@ struct RoomDetailView: View {
             }
 
             Section {
+                NavigationLink {
+                    RoomMaterialsView(room: room)
+                } label: {
+                    Label("Paint and flooring", systemImage: "paintbrush")
+                }
+            } footer: {
+                Text("How much paint, flooring and baseboard to buy for this room.")
+            }
+
+            Section {
                 if let pdfURL {
                     ShareLink(item: pdfURL) {
                         Label("Share floor plan (PDF)", systemImage: "doc.richtext")
